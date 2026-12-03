@@ -101,3 +101,14 @@ Document **one Mudlet profile per game** as the easiest setup. Profile-local fil
 The Rust hull-layout source confirms why the original dock routes diverge. A sloop takes one south step from bridge to entry, a clipper two, a frigate three, and a cruiser changes decks. The New Duris dock helpers use the inspected routes for the twelve player hulls when a docked bridge is known. Other locations and hulls leave the commands idle. [Rust hull layouts](https://github.com/moshehbenavraham/duris-rs/blob/487847c5e6b5be5e64d35f2fdd8e2bd2cbea7c2a/crates/duris-systems/src/ships/base.rs#L38)
 
 The first shippable milestone is one package that selects the right world, presents reliable shared panels and retires old actions on every switch. If the two server teams later want equal precision, the highest-value Rust additions are viewer-valid room selectors, explicit session/body boundaries and attributable hit events. Owner item snapshots and preparation updates would then restore the corresponding SBS interactions without duplicating client panels.
+
+### Qualification in progress
+
+The Rust panel branch now includes the real gateway wire fixture, both forms
+of paging, commands typed by the player, a non-caster reply, gear, time,
+target safety, combat, scan and unkeyed ships. The 33-assertion wire scenario
+passed on Mudlet 5.0.1. Both live test accounts authenticated over TLS, with
+shared panels populated, the correct world detected, and walking/return
+observed. A public SBS wiki HTTPS request reset before the HTTP response.
+Remaining work includes live character re-entry, chat, safe dummy combat,
+wiki-button evidence, a separate 4.19.1 portable-profile check and final CI.

@@ -151,7 +151,8 @@ class GMCPServer:
                                     self.request.sendall(pager.pop().replace('\n', '\r\n').encode() + b'\xff\xf9')
                                 elif phase in rust['text']:
                                     self.request.sendall(rust['text'][phase].replace('\n', '\r\n').encode() + b'\xff\xf9')
-                            elif interfaces and phase == 'interfaces':
+                                continue
+                            if interfaces and phase == 'interfaces':
                                 playing = True
                                 capabilities(True)
                                 # The producer phases are independent sessions. Rebase only

@@ -22,11 +22,13 @@ T.steps({
     T.check(ArjUI.state.timeOfDay=="dusk" or ArjUI.state.timeOfDay=="night","automatic Rust time reply recognized")
     T.check(not lines(ArjUI.console):find("(EST)",1,true),"automatic time trailer hidden")
   end,actions=function() return {T.click(ArjUI.tabButtons.spells)} end},
-  {name="catalog",run=function()
-    T.check(ArjUI.state.spellList and #ArjUI.state.spellList>60,"paginated Rust catalog published")
+  {name="catalog",run=function() end,wait=.7,verify=function()
+    local n=#(ArjUI.state.spellList or {})
+    T.check(n>60,"paginated Rust catalog published: "..n.." lines; pending "..tostring(ArjUI.spellCapture and #ArjUI.spellCapture.lines))
     T.check(not ArjUI.state.spellCommand and not ArjUI.state.spellOutput,"opening catalog sends no preparation command")
     T.originalSend("memorize",false)
-  end,wait=.45,verify=function()
+  end},
+  {name="preparation",run=function() end,wait=.45,verify=function()
     T.check(ArjUI.state.spellCommand=="memorize" and ArjUI.state.spellOutput[1]:find("You can memorize",1,true),"typed preparation reply captured")
   end},
   {name="manual-pager",run=function()
@@ -72,7 +74,7 @@ T.steps({
     feedTriggers("[Damage: 13 ]\n")
     T.check(ArjUI.damage.session==13 and ArjUI:damageSourceLabel():find("partial",1,true),"Rust displayed damage labeled partial")
     T.emit("Combat.Update",yajl.to_value('{"target":null}'))
-    T.check(not ArjUI.state.target and not ArjUI.state.tank,"combat end retires both roles")
+    T.check(not ArjUI.state.target and ArjUI.state.iAmTank and ArjUI.state.tank==ArjUI.playerName,"combat end restores own tank bar")
     T.emit("Ship.Contacts",{contacts={{id="**",name="Hidden",bearing=40,you_targeting=true}}})
     T.emit("Ship.Info",{id="**",name="Voyager"})
     T.emit("Room.Info",{num=2007,name="Deck",zone=20})
