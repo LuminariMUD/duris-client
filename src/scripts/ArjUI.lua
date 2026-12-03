@@ -1066,6 +1066,7 @@ function ArjUI:onDurisCapabilities()
   local caps = gmcp and gmcp.Duris and gmcp.Duris.Capabilities
   if type(caps)~="table" or caps.version~=1 then return end
   local before=self.protocolActive or {}
+  if caps.enabled==false and next(before) then self:retireProtocolActions() end
   self.protocolActive={}
   if caps.enabled==true then
     for _,name in ipairs(type(caps.active)=="table" and caps.active or {}) do self.protocolActive[name]=true end
@@ -3046,7 +3047,7 @@ function ArjUI:registerGMCPHandlers()
       self:resetExpTracker()
       self:renderTNLBar()
       if self.activeTab == "stats" then self:renderStats() end
-      self:clearRoomTargets()
+      self:retireProtocolActions()
       self:renderInventory(); self:renderEq(); self:renderDamage()
     end
   end)
@@ -3416,11 +3417,17 @@ function ArjUI:onCharVitals()
   if self.activeTab == "stats" then self:renderStats() end
 end
 
-function ArjUI:clearRoomTargets()
-  self.state.npcs,self.state.players={},{}
-  self.state.exactEnemy=nil
-  self:invalidateRoomMenu()
-  self:renderMobs(); self:renderPlayers()
+function ArjUI:retireProtocolActions()
+  if self.currentMenu then self:disposeWidget(self.currentMenu); self.currentMenu=nil end
+  local s=self.state
+  s.npcs,s.players,s.items,s.group={},{},{},{}
+  s.groupSize,s.groupMax=0,0
+  s.target,s.exactEnemy,s.promptEnemy,s.assistTarget,s.fighting=nil,nil,nil,nil,nil
+  s.tank,s.tankCond,s.tankHpPct,s.iAmTank=nil,nil,nil,true
+  self:resetShip()
+  if ArjAuto then ArjAuto:cancelActions() end
+  self:renderMobs(); self:renderPlayers(); self:renderItems()
+  self:requestGroupPaint(); self:renderTarget(); self:renderTank(); self:renderShipIfActive()
 end
 
 function ArjUI:onRoomInfo()
@@ -5315,7 +5322,7 @@ function ArjUI:setupDamageTracker()
   end)
   addTrigger(self, "^GMCP data streaming disabled\\.$", function()
     ArjUI.damage.gmcpAvailable, ArjUI.damage.source = false, nil
-    ArjUI:clearRoomTargets()
+    ArjUI:retireProtocolActions()
   end)
   addTrigger(self, "^You receive your share of experience\\.$", function() ArjUI:endFight() end)
   addTrigger(self, "^.+ is dead! R\\.I\\.P\\.$", function() ArjUI:endFight() end)
