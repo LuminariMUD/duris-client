@@ -1721,8 +1721,8 @@ function ArjUI:init()
   ]])
   self.globeBtn:echo("<center>🌐</center>")
   self.globeBtn:setClickCallback(function() if self.webOrigin then openUrl(self.webOrigin.."/wiki/map") end end)
-  self.globeBtn:setOnEnter(function() self.globeBtn:setCursor("PointingHand") end)
-  self.globeBtn:setOnLeave(function() self.globeBtn:setCursor("Arrow") end)
+  self.globeBtn:setOnEnter(function() if self.globeBtn then self.globeBtn:setCursor("PointingHand") end end)
+  self.globeBtn:setOnLeave(function() if self.globeBtn then self.globeBtn:setCursor("Arrow") end end)
   
   -- Area label (next to globe)
   self.areaLabel = Geyser.Label:new({ name = "ArjUI_AreaLabel", x = "16%", y = 1, width = "81%", height = 18 }, self.mapSection)
@@ -1732,9 +1732,11 @@ function ArjUI:init()
     if self.webOrigin and self.state.zoneId then openUrl(self.webOrigin.."/wiki/zones/"..tostring(self.state.zoneId)) end
   end)
   self.areaLabel:setOnEnter(function()
-    if self.state.zoneId then styleSafe(self.areaLabel, self.styles.areaNameHover); self.areaLabel:setCursor("PointingHand") end
+    if self.areaLabel and self.state.zoneId then styleSafe(self.areaLabel, self.styles.areaNameHover); self.areaLabel:setCursor("PointingHand") end
   end)
-  self.areaLabel:setOnLeave(function() styleSafe(self.areaLabel, self.styles.areaName); self.areaLabel:setCursor("Arrow") end)
+  self.areaLabel:setOnLeave(function()
+    if self.areaLabel then styleSafe(self.areaLabel, self.styles.areaName); self.areaLabel:setCursor("Arrow") end
+  end)
 
   -- Map - below globe and area label (with clipping to prevent overflow)
   self.mapWrap = makePanel(self.mapSection, "ArjUI_MapWrap", "3%", 22, "94%", "100%-44px", self.styles.panel)
@@ -4678,7 +4680,7 @@ function ArjUI:watchSpellCommand(command)
   if request and request.waiting then
     -- The player owns this pager. Return shows the next page; any other input
     -- quits or reorders it (show_string in src/net/modify.c).
-    if tostring(command or "")=="" then request.waiting, request.deadline = nil, getEpoch()+8
+    if tostring(command or ""):match("^%s*$") then request.waiting, request.deadline = nil, getEpoch()+8
     else self.spellCapture = nil; self:renderSpells() end
     return -- The pager consumes this input; it never runs as a command.
   end
@@ -4753,7 +4755,8 @@ function ArjUI:captureSpellLine(text)
     else
       request.deadline = getEpoch()+8
       deleteLine()
-      send("", false)
+      -- A real blank command reaches the pager on Mudlet 4.19.1 as well.
+      expandAlias("", false)
     end
     return
   end

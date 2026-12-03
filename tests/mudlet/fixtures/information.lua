@@ -126,8 +126,11 @@ T.steps({
     "opening SPELLS shows INTERFACE and learns the command from the read-only list")
   T.check(ArjUI.spellTabs.interface:get_x()<ArjUI.spellTabs.spells:get_x(),"INTERFACE is the first spell subtab")
   -- A caster's list overflows the default 40-line page; the capture continues it.
+  local nativeAlias,answer,echoed=expandAlias
+  expandAlias=function(cmd,echo) answer,echoed=cmd,echo; return nativeAlias(cmd,echo) end
   feedTriggers("\27[36m>====[ VisualTester | Druid | Max Circle 5 ]====<\27[0m\n\n1st CIRCLE:\ncure light\n\n[Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/2)]\n")
-  T.check(T.commands[#T.commands].command=="" and T.commands[#T.commands].echo==false and ArjUI.spellCapture,
+  expandAlias=nativeAlias
+  T.check(answer=="" and echoed==false and ArjUI.spellCapture,
     "pager continued without echo while the list is captured")
   feedTriggers("\n2nd CIRCLE:\nbarkskin\n\ncommune is your spell interface\nSee: spells <class or specialization> | spells info <spell name>\n")
   T.check(ArjUI.state.spellCommand=="commune" and not ArjUI.spellCapture,"paged catalog completed with server-selected command")

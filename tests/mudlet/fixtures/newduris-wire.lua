@@ -35,7 +35,7 @@ T.steps({
     T.originalSend("spells",false)
   end,wait=.4,verify=function()
     T.check(ArjUI.spellCapture and ArjUI.spellCapture.waiting,"manual catalog leaves pager in player control")
-    T.originalSend("",false)
+    expandAlias("",false)
   end},
   {name="gear",run=function()
     T.check(not ArjUI.spellCapture and ArjUI.state.spellList[#ArjUI.state.spellList]:find("globe of invulnerability",1,true),"manual reply finished")
