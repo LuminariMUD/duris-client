@@ -104,6 +104,8 @@ The first shippable milestone is one package that selects the right world, prese
 
 ### Qualification in progress
 
+The Rust panels and captured wire replay are open in [PR #66](https://github.com/LuminariMUD/duris-client/pull/66). Its 33-assertion wire run used Mudlet 5.1.2, as confirmed by the run manifest. The earlier world and lifecycle runs used 5.0.1. Live dummy combat revealed an enemy-only prompt in the Rust game. `branch/dual-game-qualification` addresses it and tracks final cross-version and live checks.
+
 The Rust panel branch now includes the real gateway wire fixture, both forms
 of paging, commands typed by the player, a non-caster reply, gear, time,
 target safety, combat, scan and unkeyed ships. The 33-assertion wire scenario

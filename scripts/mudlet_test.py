@@ -146,6 +146,9 @@ def bootstrap(run, config):
     if profile.exists():
         raise RuntimeError("Refusing to overwrite an existing profile")
     (profile / "current").mkdir(parents=True)
+    # Mudlet 5.1.2 overlays the map header with its first-run settings tour.
+    # Acknowledge that onboarding only in the disposable test configuration.
+    (run / "config/mudlet/Mudlet.ini").write_text("[whatsNew]\nredesignedSettings\\dismissed=true\n")
     shutil.copyfile(TESTS / "profile.xml", profile / "current/2000-01-01#00-00-00.xml")
     (profile / "url").write_bytes(b"\x00\x00\x00\x12" + "127.0.0.1".encode("utf-16-be"))
     (profile / "port").write_bytes(b"\x00\x00\x00\x0a" + "65534".encode("utf-16-be"))

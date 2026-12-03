@@ -58,6 +58,8 @@ T.steps({
     T.check(#ArjUI.state.npcs==0 and #ArjUI.state.players==0,"in-game GMCP toggle invalidates room targets")
     expandAlias("ui game sbs")
     T.check(ArjAuto.loginCommands[1]=="sbs-entry" and ArjUI.customCommands.players[1].text=="SBS","legacy SBS settings restored")
+    status("Birch")
+    T.check(count("sbs-entry")==0,"changing the world mid-entry never replays login commands")
   end,wait=1.3,verify=function()
     T.check(count("stale-action")==0,"delayed and repeating sends canceled")
   end},

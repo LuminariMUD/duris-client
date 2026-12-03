@@ -934,7 +934,7 @@ function ArjUI:resetCharacterState()
     timeOfDay = nil,  -- unknown until structured time or a legacy reply arrives
   }
 
-  self.initialDataRequested = false
+  self.initialDataRequested,self.skipLoginCommands = false,false
   self.spellCapture, self.prepTimer = nil, nil
   self.state.spellView = "interface"
 
@@ -1595,8 +1595,10 @@ function ArjUI:gameCommand(mode)
     self.gameMode=mode
     self:saveSettings()
     if self:resolveGame() then
+      local alreadyPlaying=self.initialDataRequested
       self:changeWorld()
       self:endSession()
+      self.skipLoginCommands=alreadyPlaying
     end
   end
   self:note(self:gameStatus())
@@ -3232,10 +3234,31 @@ function ArjUI:registerGMCPHandlers()
     self:setTankInfo({name=trim(matches[2]),position=matches[3]~="" and matches[3] or nil,condition=trim(matches[4])},true)
     self:renderTank()
   end)
+  self:addRuntimeTrigger("^<[^>]*? E: (.+?)(?: EP: (\\w+))? EC: ([^>]+)>", function()
+    if self.game~="newduris" or self.combatRevision or self:atAccountMenu() then return end
+    local s=self.state
+    local name,condition=trim(matches[2]),trim(matches[4])
+    s.target,s.targetPos,s.targetCond=name,matches[3]~="" and matches[3] or nil,condition
+    if s.exactEnemy~=name then
+      s.exactEnemy=nil
+      s.targetHpPct=self:conditionToPercent(condition)
+      s.promptEnemy=true
+    end
+    self:renderTarget()
+  end)
+  self:addRuntimeTrigger("^<>\\s*$", function()
+    local s=self.state
+    if self.game=="newduris" and s.promptEnemy and not s.fighting and not self.combatRevision then
+      s.target,s.targetCond,s.targetPos,s.promptEnemy=nil,nil,nil,nil
+      s.targetHpPct,s.targetBleeding=100,false
+      self:endFight()
+      self:renderTarget()
+    end
+  end)
   -- Trigger to parse combat prompt line for tank, target, and positions
   -- Format: < T: Seveiwyn TP: sta TC: excellent E: wolf EP: sta EC: small wounds>
   self.combatPromptTrigger = self:addRuntimeTrigger("^< T: (.+?) TP: (\\w+) TC: (.+?) E: (.+?) EP: (\\w+) EC: ([^>]+)>", function()
-    if ArjUI.combatRevision then return end
+    if ArjUI.combatRevision or self.game=="newduris" or self:atAccountMenu() then return end
     local tankName = matches[2]:gsub("%s+$", "")  -- trim trailing space
     local tankPos = matches[3]
     local tankCond = matches[4]:gsub("%s+$", "")  -- trim trailing space
@@ -3245,17 +3268,15 @@ function ArjUI:registerGMCPHandlers()
     
     -- Combat roles supersede a previous manual assist selection.
     ArjUI.state.assistTarget = nil
-    if self.game~="newduris" then
-      ArjUI:setTankInfo({name=tankName, position=tankPos, condition=tankCond}, true)
-      ArjUI:renderTank()
-    end
+    ArjUI:setTankInfo({name=tankName, position=tankPos, condition=tankCond}, true)
+    ArjUI:renderTank()
     
     -- Update target info (E: is the enemy)
     if enemyName and enemyName ~= "" then
       ArjUI.state.target = enemyName
       ArjUI.state.targetPos = enemyPos
       ArjUI.state.targetCond = enemyCond
-      if ArjUI.state.exactEnemy~=enemyName then ArjUI.state.targetHpPct = ArjUI:conditionToPercent(enemyCond) end
+      ArjUI.state.targetHpPct = ArjUI:conditionToPercent(enemyCond)
       ArjUI:renderTarget()
     end
   end)
@@ -3266,9 +3287,10 @@ function ArjUI:onLoginDetected()
   if self:atAccountMenu() then return end
   if self.initialDataRequested then return end
   self.initialDataRequested = true
-  if self.game and ArjAuto then
+  if self.game and not self.skipLoginCommands and ArjAuto then
     for _,cmd in ipairs(ArjAuto.loginCommands or {}) do send(cmd,false) end
   end
+  self.skipLoginCommands=false
   -- Render after short delay to allow any pending GMCP data to arrive
   self:after(0.5, function()
     if ArjUI then ArjUI:renderAll() end
@@ -3469,6 +3491,7 @@ function ArjUI:onCombatUpdate()
   -- Mudlet decodes JSON null as a truthy sentinel, not Lua nil.
   if type(c.target) == "table" then
     local t = c.target
+    self.state.promptEnemy=nil
     self.state.target = t.name or "Unknown"
     self.state.exactEnemy = self.game=="newduris" and toNum(t.healthPercent) and self.state.target or nil
     self.state.targetHpPct = toNum(pick(t, "healthPercent", "hpPercent", "hp_pct")) or self.state.targetHpPct
@@ -3489,7 +3512,7 @@ function ArjUI:onCombatUpdate()
       self._targetClearTimer = nil
     end
   elseif c.target ~= nil then
-    self.state.target,self.state.exactEnemy = nil,nil
+    self.state.target,self.state.exactEnemy,self.state.promptEnemy = nil,nil,nil
     self.state.targetHpPct = 100
     self.state.targetCond, self.state.targetPos, self.state.targetBleeding = nil, nil, false
     self.state.fighting, self.state.tank, self.state.tankCond, self.state.tankHpPct = nil, nil, nil, nil
@@ -3911,6 +3934,11 @@ function ArjUI:renderMobs()
     end
   end
 
+  if self.game=="newduris" then
+    for _,p in ipairs(self.state.players or {}) do
+      keywordOwners[normalizeTargetName(p.name or ""):lower()]=false
+    end
+  end
   for _, group in ipairs(order) do
     local coloredDisplay = durisToDecho(group.coloredName)
     local tag = ""
@@ -3981,7 +4009,7 @@ function ArjUI:renderPlayers()
   local seen={}
   if self.game=="newduris" then
     for _,p in ipairs(players) do
-      local key=stripColors(p.name or ""):lower()
+      local key=normalizeTargetName(p.name or ""):lower()
       seen[key]=(seen[key] or 0)+1
     end
     for _,npc in ipairs(self.state.npcs or {}) do
@@ -4744,7 +4772,8 @@ function ArjUI:captureSpellLine(text)
       if s.nonCaster then s.spellCommand,s.spellOutput=nil,nil end
     elseif request.command~="spells" then
       s.spellOutput=lines
-      if self.game=="newduris" then s.spellCommand=request.command end
+      if self.game=="newduris" and (lines[1]:match("^You can ") or lines[1]:match("^You currently have ")
+          or lines[1]:match("^You have memorized ") or lines[1]:match("^You are currently ")) then s.spellCommand=request.command end
     end
     self:renderSpells()
     return
