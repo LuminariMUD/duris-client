@@ -484,7 +484,7 @@ their [provenance](../tests/mudlet/fixtures/README.md). The
 records the later contract fixes; the
 [original server study](ongoing-projects/updates-upgrades.md) is historical.
 
-On New Duris the spell catalog ends at the prompt. A typed preparation command establishes the reply shown in INTERFACE. Masked or duplicate room-player labels remain plain text when the gateway supplies no usable selector. The damage gauge marks text-derived totals as partial. An unkeyed ship snapshot expires on departure from its room.
+On New Duris the spell catalog ends at the prompt. A typed preparation command establishes the reply shown in INTERFACE. Masked or duplicate room-player labels remain plain text when the gateway supplies no usable selector. The damage gauge marks text-derived totals as partial. An unkeyed ship snapshot expires on departure from its room. Rust combat prompts can report only the enemy. The target bar reads independently present roles and keeps a matching structured HP percentage. A panel-owned spell pager sends a native Return on 4.x and 5.x. Manual paging remains under player control.
 
 ### Map behavior
 

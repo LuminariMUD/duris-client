@@ -112,5 +112,4 @@ target safety, combat, scan and unkeyed ships. The 33-assertion wire scenario
 passed on Mudlet 5.0.1. Both live test accounts authenticated over TLS, with
 shared panels populated, the correct world detected, and walking/return
 observed. A public SBS wiki HTTPS request reset before the HTTP response.
-Remaining work includes live character re-entry, chat, safe dummy combat,
-wiki-button evidence, a separate 4.19.1 portable-profile check and final CI.
+Both games subsequently passed same-character re-entry, live wiki destination checks, room chat and combat against their existing non-retaliating training dummies. Live tests restored the original rooms and the SBS sender-echo setting. On 5.1.2 the native first-run settings tour overlapped the map header until dismissed. The offline controller now acknowledges it only in disposable profiles. Minimum-version testing also exposed an empty-command paging difference. Final qualification includes a source-built 4.19.1 portable profile and a checksum-pinned 5.0.1 runtime.

@@ -3229,28 +3229,36 @@ function ArjUI:registerGMCPHandlers()
     ArjUI.timeQuerySilent = ArjUI.timeQuerySilent and ArjUI.game=="newduris" and "est" or false
   end)
   
-  -- Rust prompt flags can omit either enemy field or the tank posture.
-  self:addRuntimeTrigger("^<[^>]*? T: (.+?)(?: TP: (\\w+))? TC: (.+?)(?: E: [^>]+)?>", function()
+  -- Rust can omit either role or its posture. Parse optional fields in Lua
+  -- so Mudlet 4.x receives only a complete prompt from its regex engine.
+  local function role(part,prefix)
+    if not part then return end
+    local who,cond=part:match("^(.-) "..prefix.."C:%s*(.+)$")
+    if not who then return end
+    local name,pos=who:match("^(.-) "..prefix.."P:%s*(%w+)%s*$")
+    return trim(name or who),pos,trim(cond)
+  end
+  self:addRuntimeTrigger("^<[^>]*>\\s*$", function()
     if self.game~="newduris" or self.combatRevision or self:atAccountMenu() then return end
-    self.state.assistTarget=nil
-    self:setTankInfo({name=trim(matches[2]),position=matches[3]~="" and matches[3] or nil,condition=trim(matches[4])},true)
-    self:renderTank()
-  end)
-  self:addRuntimeTrigger("^<[^>]*? E: (.+?)(?: EP: (\\w+))? EC: ([^>]+)>", function()
-    if self.game~="newduris" or self.combatRevision or self:atAccountMenu() then return end
+    local body=(matches[1] or ""):match("^<(.-)>%s*$")
+    if not body then return end
     local s=self.state
-    local name,condition=trim(matches[2]),trim(matches[4])
-    s.target,s.targetPos,s.targetCond=name,matches[3]~="" and matches[3] or nil,condition
-    if s.exactEnemy~=name then
-      s.exactEnemy=nil
-      s.targetHpPct=self:conditionToPercent(condition)
-      s.promptEnemy=true
+    local tank,pos,cond=role(body:match(" T: (.-) E: ") or body:match(" T: (.*)$"),"T")
+    if tank then
+      s.assistTarget=nil
+      self:setTankInfo({name=tank,position=pos,condition=cond},true)
+      self:renderTank()
     end
-    self:renderTarget()
-  end)
-  self:addRuntimeTrigger("^<>\\s*$", function()
-    local s=self.state
-    if self.game=="newduris" and s.promptEnemy and not s.fighting and not self.combatRevision then
+    local enemy,enemyPos,enemyCond=role(body:match(" E: (.*)$"),"E")
+    if enemy then
+      s.target,s.targetPos,s.targetCond=enemy,enemyPos,enemyCond
+      if s.exactEnemy~=enemy then
+        s.exactEnemy=nil
+        s.targetHpPct=self:conditionToPercent(enemyCond)
+        s.promptEnemy=true
+      end
+      self:renderTarget()
+    elseif body:match("^%s*$") and s.promptEnemy and not s.fighting then
       s.target,s.targetCond,s.targetPos,s.promptEnemy=nil,nil,nil,nil
       s.targetHpPct,s.targetBleeding=100,false
       self:endFight()
@@ -3302,6 +3310,8 @@ function ArjUI:onLoginDetected()
     -- Clear ownership before send(), so our native send event cannot cancel us.
     self.timeQueryTimer = nil
     if (self.protocolActive or {})["Duris.Time"] then return end
+    -- A pager consumes the next command as its answer. Leave it to the player.
+    if self.state.capturing or (self.spellCapture and self.spellCapture.deadline>getEpoch()) then return end
     send("time", false)
     -- send() raises sysDataSendRequest synchronously; arm gagging afterward.
     self.timeQuerySilent = true
@@ -5399,7 +5409,8 @@ function ArjUI:setupScanFormatter()
   local function scanRow()
     if not (ArjUI.settings and ArjUI.settings.scanFormat) then return end
     local who, dist = matches[2], matches[3]
-    local dir = (matches[4] and matches[4] ~= "") and matches[4] or matches[5]
+    local bearing=matches[4] or ""
+    local dir=bearing:match("^to your (%a+)$") or bearing:match("^(%a+)")
     local d = scanDistance[dist]
     local short = scanDirShort[dir or ""]
     if not d or not short then return end
@@ -5419,7 +5430,7 @@ function ArjUI:setupScanFormatter()
     if ArjUI.scanTimer then pcall(function() killTimer(ArjUI.scanTimer) end) end
     ArjUI.scanTimer = tempTimer(0.4, function() if ArjUI then ArjUI:summarizeScan() end end)
   end
-  local range="(close by|not far off|a brief walk away|rather far off|in the distance|almost out of sight) (?:to your (north|south|east|west|northeast|northwest|southeast|southwest)|(above|below)(?: you)?)\\.?$"
+  local range="(close by|not far off|a brief walk away|rather far off|in the distance|almost out of sight) (to your (?:north|south|east|west|northeast|northwest|southeast|southwest)|(?:above|below)(?: you)?)\\.?$"
   addTrigger(self, "^(.+) who is "..range, scanRow)
   addTrigger(self, "^You see (.+?) "..range, function()
     local figure=matches[2]:lower()

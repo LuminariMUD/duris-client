@@ -1,4 +1,5 @@
 local T=DurisTest
+local timeBeforePager
 local function status(name) T.emit("Char.Status",{name=name,level=12}) end
 local function room(n)
   T.emit("Room.Info",{num=n,zone=9001,name="Room "..n,area="Shared number",exits={}})
@@ -60,7 +61,13 @@ T.steps({
     T.check(ArjAuto.loginCommands[1]=="sbs-entry" and ArjUI.customCommands.players[1].text=="SBS","legacy SBS settings restored")
     status("Birch")
     T.check(count("sbs-entry")==0,"changing the world mid-entry never replays login commands")
+    expandAlias("ui game newduris")
+    status("Birch")
+    ArjUI:watchSpellCommand("spells")
+    feedTriggers("1st CIRCLE:\nmagic missile\n[Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/2)]\n")
+    timeBeforePager=count("time")
   end,wait=1.3,verify=function()
     T.check(count("stale-action")==0,"delayed and repeating sends canceled")
+    T.check(ArjUI.spellCapture.waiting and count("time")==timeBeforePager,"background clock leaves the player-owned pager alone")
   end},
 })
