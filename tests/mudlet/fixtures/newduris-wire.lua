@@ -30,6 +30,10 @@ T.steps({
   end},
   {name="preparation",run=function() end,wait=.45,verify=function()
     T.check(ArjUI.state.spellCommand=="memorize" and ArjUI.state.spellOutput[1]:find("You can memorize",1,true),"typed preparation reply captured")
+  end,actions=function() return {T.click(ArjUI.spellTabs.spells)} end},
+  {name="rendered-catalog",run=function() end,wait=.45,verify=function()
+    local catalog=lines(ArjUI.spellsBox)
+    T.check(catalog:find("magic missile",1,true) and catalog:find("globe of invulnerability",1,true),"native SPELLS click renders the first and last catalog pages")
   end},
   {name="manual-pager",run=function()
     T.originalSend("spells",false)
