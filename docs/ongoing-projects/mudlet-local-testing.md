@@ -1,5 +1,27 @@
 # Local Mudlet testing — GUI/server connection audit
 
+## Issue #59 — GAME OUTPUT return to live text — 2026-12-04
+
+Tested package **2.14.1** in disconnected profiles. With GAME OUTPUT split
+and a draft in the main command line, one Ctrl+End, Ctrl+keypad End or
+Ctrl+keypad Enter closed the split. Older lines remained available, new
+lines followed at the bottom, and the draft stayed intact without sending a
+game command. After repeated `ui off` / `ui on` cycles, the UI owned zero
+output keys when hidden and five when shown. With the UI hidden, Ctrl+End
+moved the input cursor to the end of the draft.
+
+- **Linux, Mudlet 5.0.1 / Qt 6.10.2** — the offline `console` fixture passed
+  with xdotool input under Xvfb. Reviewed the split, the single pane after
+  Ctrl+End, new output at the bottom and the Errors view in
+  `20261203T233207Z-83d6c989-console`. All three return-to-live keys ran.
+  The existing F7 probe skipped the function-key portion of the search test.
+- **Linux, Mudlet 4.19.1** — a separate portable profile on the tagged
+  source build passed all three keys under Xvfb and restored native Ctrl+End
+  with the UI hidden.
+- **Windows, Mudlet 5.1.2** — a fresh portable profile on Windows build
+  26300 passed the same checks using Win32 key messages on a private desktop.
+  Extended-key flags distinguished the main and keypad keys.
+
 ## PR #49 maintenance review — 2026-11-13
 
 Candidate 2.12.0 refreshed onto master. Verified and repaired retrospective
