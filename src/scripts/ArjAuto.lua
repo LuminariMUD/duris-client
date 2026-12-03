@@ -1076,17 +1076,41 @@ function ArjAuto:setupAliases()
   addAlias("^lout off$", function() ArjAuto:stopTimer("lookout") end)
   addAlias("^shipf$", function() ArjAuto:startTimer("shipScan", 5, "scan") end)
   addAlias("^shipn$", function() ArjAuto:stopTimer("shipScan") end)
+  -- Bridge to entrance and back, by Rust hull class (ships/base.rs layout).
+  local dockRoutes={
+    [0]={"s","n"},{"s","n"},{"ss","nn"},{"s","n"},{"s","n"},{"ss","nn"},
+    {"ss","nn"},{"s","n"},{"ss","nn"},{"sss","nnn"},{"sdndn","susun"},{"dnndn","sussu"},
+  }
+  local function dockRoute()
+    if ArjUI.game=="sbs" then return {"ss","nn"} end
+    local ship=ArjAuto:shipState()
+    local info=ship.info or {}
+    local status=tostring(info.status or ""):gsub("&%+%a",""):gsub("&[nN]","")
+    local route=dockRoutes[tonumber(info.class)]
+    if ArjUI.game=="newduris" and not ship.departed and status=="DOCKED" and route then return route end
+    note("<cyan>[auto] Dock run needs a known, docked ship bridge.")
+  end
+  local function walkRoute(route)
+    for dir in route:gmatch(".") do send(dir,false) end
+  end
   addAlias("^qkcargo$", function()
+    local route=dockRoute()
+    if not route then return end
     local captain = ArjAuto:shipState().captain
-    for _, c in ipairs({ "s", "s", "disembark", "list cargo", "sell cargo", "buy cargo " .. (var("cargo") or "0"),
+    walkRoute(route[1])
+    for _, c in ipairs({ "disembark", "list cargo", "sell cargo", "buy cargo " .. (var("cargo") or "0"),
                           "sell contraband", "buy contraband " .. (var("contra") or "0"), "put all.coins " .. cont() }) do
       send(c, false)
     end
-    if captain then send("enter " .. captain, false); send("n", false); send("n", false); send("order undock", false)
+    if captain then
+      send("enter " .. captain, false); walkRoute(route[2]); send("order undock", false)
     else note("<cyan>[auto] Captain unknown, walk back aboard yourself.") end
   end)
   addAlias("^qkreload$", function()
-    for _, c in ipairs({ "s", "s", "disembark", "list cargo", "sell cargo", "sell contraband", "repair all", "reload all", "put all.coins " .. cont() }) do
+    local route=dockRoute()
+    if not route then return end
+    walkRoute(route[1])
+    for _, c in ipairs({ "disembark", "list cargo", "sell cargo", "sell contraband", "repair all", "reload all", "put all.coins " .. cont() }) do
       send(c, false)
     end
   end)

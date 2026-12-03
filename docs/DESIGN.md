@@ -484,6 +484,8 @@ their [provenance](../tests/mudlet/fixtures/README.md). The
 records the later contract fixes; the
 [original server study](ongoing-projects/updates-upgrades.md) is historical.
 
+On New Duris the spell catalog ends at the prompt. A typed preparation command establishes the reply shown in INTERFACE. Masked or duplicate room-player labels remain plain text when the gateway supplies no usable selector. The damage gauge marks text-derived totals as partial. An unkeyed ship snapshot expires on departure from its room.
+
 ### Map behavior
 
 The selected game's HTTPS origin supplies `/api/wiki/zones/{zoneId}/map-data` and both wiki links. The profile's `ui game` preference defaults to hostname detection. An unresolved host keeps local room and wilderness data available. Switching worlds clears the graph cache and retires outstanding downloads. The mapper builds a local room view around the

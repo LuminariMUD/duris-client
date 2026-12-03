@@ -2602,7 +2602,7 @@ function ArjUI:getContextMenuItems(category, target, roomTarget)
       }
     end
     -- Consent scans connected player names. Custom actions retain their name argument.
-    items[#items + 1] = { text = "Consent", cmd = "consent " .. target }
+    if target then items[#items + 1] = { text = "Consent", cmd = "consent " .. target } end
     if roomTarget then items[#items + 1] = { text = "Group", cmd = "group " .. roomTarget } end
   elseif category == "mobs" then
     items = {
@@ -2630,6 +2630,9 @@ function ArjUI:getContextMenuItems(category, target, roomTarget)
     }
   end
   
+  -- A viewer-relative label cannot address a global player or custom command.
+  if not target then return items end
+
   -- Add custom commands (regular commands first, then spells)
   local customCmds = self.customCommands[category] or {}
   local hasRegular = false
@@ -2877,6 +2880,7 @@ function ArjUI:debugReportLines()
     self.hidden and "hidden (ui off)" or "shown",
     self.maximizedPanel and ("; maximized " .. self.maximizedPanel) or "")
   add("%s", self:gameStatus())
+  add("Damage source: %s", self:damageSourceLabel())
   local host, port, connected = try(getConnectionInfo)
   add("Connection: %s:%s %s", tostring(host or "?"), tostring(port or "?"),
     connected and "connected" or "not connected")
@@ -3054,7 +3058,14 @@ function ArjUI:registerGMCPHandlers()
   -- Detect character login and render UI.
   -- Primary signal: first gmcp.Char.Status after connect (server sends it once on
   -- character entry, independent of prompt settings). Fallback: default prompt shape.
-  self:addRuntimeTrigger("^.*$", function() self:captureSpellLine(matches[1] or line) end)
+  self:addRuntimeTrigger("^.*$", function()
+    local text=matches[1] or line
+    if self.timeQuerySilent=="est" then
+      self.timeQuerySilent=false
+      if text:match("^%s+%a%a%a %a%a%a +%d+ %d%d:%d%d:%d%d %d%d%d%d %(EST%)$") then deleteLine() end
+    end
+    self:captureSpellLine(text)
+  end)
   self.loginTrigger = self:addRuntimeTrigger("^< \\d+h/\\d+H \\d+v/\\d+V Pos:", function()
     if ArjUI then ArjUI:onLoginDetected() end
   end)
@@ -3072,7 +3083,7 @@ function ArjUI:registerGMCPHandlers()
   self.deathTrigger = self:addRuntimeTrigger("^.+ is dead! R\\.I\\.P\\.$", function()
     if ArjUI.combatRevision then return end
     -- Clear target
-    ArjUI.state.target = nil
+    ArjUI.state.target,ArjUI.state.exactEnemy = nil,nil
     ArjUI.state.targetHpPct = 100
     ArjUI.state.targetCond = nil
     ArjUI.state.targetPos = nil
@@ -3091,7 +3102,7 @@ function ArjUI:registerGMCPHandlers()
   self.fleeTrigger = self:addRuntimeTrigger("^You flee ", function()
     if ArjUI.combatRevision then return end
     -- Clear target
-    ArjUI.state.target = nil
+    ArjUI.state.target,ArjUI.state.exactEnemy = nil,nil
     ArjUI.state.targetHpPct = 100
     ArjUI.state.targetCond = nil
     ArjUI.state.targetPos = nil
@@ -3210,10 +3221,17 @@ function ArjUI:registerGMCPHandlers()
   end)
   self.timeGagTrigger3 = self:addRuntimeTrigger("^Current time is:", function()
     if ArjUI.timeQuerySilent then deleteLine() end
-    -- Final ordinary line in do_time(); staff/shutdown notices stay visible.
-    ArjUI.timeQuerySilent = false
+    -- The Rust reply has one additional, indented EST line.
+    ArjUI.timeQuerySilent = ArjUI.timeQuerySilent and ArjUI.game=="newduris" and "est" or false
   end)
   
+  -- Rust prompt flags can omit either enemy field or the tank posture.
+  self:addRuntimeTrigger("^<[^>]*? T: (.+?)(?: TP: (\\w+))? TC: (.+?)(?: E: [^>]+)?>", function()
+    if self.game~="newduris" or self.combatRevision or self:atAccountMenu() then return end
+    self.state.assistTarget=nil
+    self:setTankInfo({name=trim(matches[2]),position=matches[3]~="" and matches[3] or nil,condition=trim(matches[4])},true)
+    self:renderTank()
+  end)
   -- Trigger to parse combat prompt line for tank, target, and positions
   -- Format: < T: Seveiwyn TP: sta TC: excellent E: wolf EP: sta EC: small wounds>
   self.combatPromptTrigger = self:addRuntimeTrigger("^< T: (.+?) TP: (\\w+) TC: (.+?) E: (.+?) EP: (\\w+) EC: ([^>]+)>", function()
@@ -3227,15 +3245,17 @@ function ArjUI:registerGMCPHandlers()
     
     -- Combat roles supersede a previous manual assist selection.
     ArjUI.state.assistTarget = nil
-    ArjUI:setTankInfo({name=tankName, position=tankPos, condition=tankCond}, true)
-    ArjUI:renderTank()
+    if self.game~="newduris" then
+      ArjUI:setTankInfo({name=tankName, position=tankPos, condition=tankCond}, true)
+      ArjUI:renderTank()
+    end
     
     -- Update target info (E: is the enemy)
     if enemyName and enemyName ~= "" then
       ArjUI.state.target = enemyName
       ArjUI.state.targetPos = enemyPos
       ArjUI.state.targetCond = enemyCond
-      ArjUI.state.targetHpPct = ArjUI:conditionToPercent(enemyCond)
+      if ArjUI.state.exactEnemy~=enemyName then ArjUI.state.targetHpPct = ArjUI:conditionToPercent(enemyCond) end
       ArjUI:renderTarget()
     end
   end)
@@ -3364,6 +3384,7 @@ end
 
 function ArjUI:clearRoomTargets()
   self.state.npcs,self.state.players={},{}
+  self.state.exactEnemy=nil
   self:invalidateRoomMenu()
   self:renderMobs(); self:renderPlayers()
 end
@@ -3373,6 +3394,14 @@ function ArjUI:onRoomInfo()
   if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Room or not gmcp.Room.Info then return end
   local r = gmcp.Room.Info
+  local ship=self.state.ship
+  if self.game=="newduris" and ship and not ship.shipKey and (ship.info or ship.contacts)
+      and self.state.roomNum and r.num
+      and (self.state.roomNum~=tonumber(r.num) or self.state.roomZone~=tonumber(r.zone)
+        or (tonumber(r.num)==0 and self.state.room~=r.name)) then
+    self:resetShip(true)
+    self:renderShipIfActive()
+  end
   self.state.room = r.name or self.state.room
   self.state.coloredRoom = r.colored_name or r.name or self.state.room
   self.state.area = tostring(r.area or r.zone or self.state.area)
@@ -3441,6 +3470,7 @@ function ArjUI:onCombatUpdate()
   if type(c.target) == "table" then
     local t = c.target
     self.state.target = t.name or "Unknown"
+    self.state.exactEnemy = self.game=="newduris" and toNum(t.healthPercent) and self.state.target or nil
     self.state.targetHpPct = toNum(pick(t, "healthPercent", "hpPercent", "hp_pct")) or self.state.targetHpPct
     self.state.targetCond = t.health or self.state.targetCond
     self.state.targetPos = t.position or self.state.targetPos
@@ -3459,7 +3489,7 @@ function ArjUI:onCombatUpdate()
       self._targetClearTimer = nil
     end
   elseif c.target ~= nil then
-    self.state.target = nil
+    self.state.target,self.state.exactEnemy = nil,nil
     self.state.targetHpPct = 100
     self.state.targetCond, self.state.targetPos, self.state.targetBleeding = nil, nil, false
     self.state.fighting, self.state.tank, self.state.tankCond, self.state.tankHpPct = nil, nil, nil, nil
@@ -3851,7 +3881,9 @@ function ArjUI:renderMobs()
 
   local groups, order, keywordOwners = {}, {}, {}
   for _, npc in ipairs(npcs) do
-    if npc.keyword ~= "" then -- An empty keyword masks an infravision-only NPC.
+    if self.game=="newduris" and npc.keyword=="" then
+      self.mobsBox:decho(durisToDecho(npc.colored_name or npc.name or "a shape").."\n")
+    elseif npc.keyword ~= "" then -- An empty keyword masks an infravision-only NPC.
       local keyword = npc.keyword or npc.name
       local name = npc.name or keyword or "unknown"
       local vnum = tonumber(npc.vnum)
@@ -3946,10 +3978,21 @@ function ArjUI:renderPlayers()
   if #players == 0 then self.enemyBox:decho("<100,100,100>(none)\n"); return end
   
   local alignments = self.state.playerAlignments or {}
-  
+  local seen={}
+  if self.game=="newduris" then
+    for _,p in ipairs(players) do
+      local key=stripColors(p.name or ""):lower()
+      seen[key]=(seen[key] or 0)+1
+    end
+    for _,npc in ipairs(self.state.npcs or {}) do
+      local key=stripColors(npc.keyword or ""):lower()
+      seen[key]=(seen[key] or 0)+1
+    end
+  end
+
   for _, p in ipairs(players) do
     local name = p.name or "Someone"
-    local displayName = normalizeTargetName(name)
+    local displayName = self.game=="newduris" and stripColors(name) or normalizeTargetName(name)
     
     -- Check for alignment in player data from Room.Info, or from our tracked alignments
     local alignment = p.alignment or alignments[name:lower()] or "unknown"
@@ -3968,10 +4011,22 @@ function ArjUI:renderPlayers()
     local nameTarget = quoteIfNeeded(displayName)
     local roomTarget = p.target
     if roomTarget ~= nil and not roomSelector(roomTarget) then roomTarget = false end
-    self.enemyBox:dechoLink(string.format("%s%s\n", color, displayName), function()
-      if self.state.players ~= players then return end
-      self:showContextMenu(self:getContextMenuItems("players", nameTarget, roomTarget), nil, nil, "players")
-    end, "Click for options", true)
+    if self.game=="newduris" then
+      local key=displayName:lower()
+      if roomTarget==nil and displayName:match("^%a+$") and key~="someone" and seen[key]==1 then
+        roomTarget=displayName
+      end
+      nameTarget=nil
+    end
+    local row=string.format("%s%s\n",color,displayName)
+    if not nameTarget and not roomTarget then
+      self.enemyBox:decho(row)
+    else
+      self.enemyBox:dechoLink(row, function()
+        if self.state.players ~= players then return end
+        self:showContextMenu(self:getContextMenuItems("players", nameTarget, roomTarget), nil, nil, "players")
+      end, "Click for options", true)
+    end
   end
 end
 
@@ -4561,7 +4616,8 @@ function ArjUI:renderSpells()
     say(128, 128, 128, loading and ("Running " .. command .. "...")
       or ("Click INTERFACE to run " .. command .. " and show your prepared spells."))
   elseif s.spellList then
-    say(128, 128, 128, "This character has no spell interface.")
+    local hint = self.game=="newduris" and not s.nonCaster and "Type your preparation command (for example, memorize or pray) to show its reply."
+    say(128, 128, 128, hint or "This character has no spell interface.")
   else
     say(128, 128, 128, loading and "Loading your spell interface..."
       or "Click INTERFACE while in game to show your prepared spells.")
@@ -4603,6 +4659,13 @@ function ArjUI:watchSpellCommand(command)
   local interface = self.state.spellCommand
   if word=="spells" then
     self:requestSpellOutput("spells", false, true)
+  elseif self.game=="newduris" and #word>=3 then
+    for name in pairs(spellCommands) do
+      if name~="will" and name:sub(1,#word)==word then
+        self:requestSpellOutput(name,false,true)
+        return
+      end
+    end
   elseif interface and interface~="will" and #word>=3 and interface:sub(1, #word)==word then
     self:requestSpellOutput(interface, false, true)
   end
@@ -4674,9 +4737,14 @@ function ArjUI:captureSpellLine(text)
     -- Prompts can belong to commands already queued ahead of this request.
     if #lines==0 then return end
     self.spellCapture = nil
-    if request.command~="spells" then
-      while lines[#lines]=="" do lines[#lines] = nil end
-      s.spellOutput = lines
+    while lines[#lines]=="" do lines[#lines] = nil end
+    if request.rustCatalog then
+      s.spellList=lines
+      s.nonCaster=lines[1]=="Duh! You aren't of the casting type!"
+      if s.nonCaster then s.spellCommand,s.spellOutput=nil,nil end
+    elseif request.command~="spells" then
+      s.spellOutput=lines
+      if self.game=="newduris" then s.spellCommand=request.command end
     end
     self:renderSpells()
     return
@@ -4684,7 +4752,11 @@ function ArjUI:captureSpellLine(text)
   if request.command=="spells" then
     if #lines==0 then
       local owner=text:match("^>====%[ (%S+) | .+ | Max Circle %d+ %]====<$")
-      if not owner or (self.playerName and owner:lower()~=self.playerName:lower()) then return end
+      if owner then
+        if self.playerName and owner:lower()~=self.playerName:lower() then return end
+      elseif self.game=="newduris" and (text:match("^%d+%a%a CIRCLE:$") or text=="Duh! You aren't of the casting type!") then
+        request.rustCatalog=true
+      else return end
     end
     local command = text:match("^(%l+) is your spell interface$")
     if spellCommands[command] then request.interface = command end
@@ -4944,7 +5016,7 @@ function ArjUI:setupCaptureTriggers()
       end
     elseif ArjUI.state.capturing == "who" then
       -- Capture player lines [level class], listing headers, counts, etc.
-      if currentLine:match("^%s*%[") or currentLine:match("^Listing of the Mortals") or 
+      if currentLine:match("^%s*%[") or currentLine:match("^%s*Listing of the Mortals") or
          currentLine:match("^There are %d+") or currentLine:match("^Total visible") or 
          currentLine:match("^Record number") or currentLine:match("^<None>") or
          currentLine:match("^There are .* online") then
@@ -5238,11 +5310,19 @@ function ArjUI:renderDamage()
   if not self.damageLabel then return end
   local d = self.damage or { fight = 0 }
   if d.fight > 0 then
-    self.damageLabel:echo(string.format("<center>⚔ %s%s</center>", fmtNum(d.fight),d.incomplete and "*" or ""))
+    self.damageLabel:echo(string.format("<center>⚔ %s%s</center>", fmtNum(d.fight),(d.incomplete or (self.game=="newduris" and d.source=="text")) and "*" or ""))
   else
     self.damageLabel:echo("<center>⚔ DMG</center>")
   end
-  self.damageLabel:setToolTip(d.incomplete and "Damage history is incomplete; the event stream stopped or changed process." or "Outgoing applied damage")
+  self.damageLabel:setToolTip(d.incomplete and "Damage history is incomplete; the event stream stopped or changed process." or self:damageSourceLabel())
+end
+
+function ArjUI:damageSourceLabel()
+  local source=self.damage and self.damage.source
+  if self.game=="newduris" and not (self.protocolActive or {})["Duris.Combat"] and source~="gmcp" then
+    return source=="text" and "Displayed damage (partial; may include pets or observed hits)" or "No attributable damage received"
+  end
+  return source or "Outgoing applied damage"
 end
 
 function ArjUI:reportDamage(reset)
@@ -5256,7 +5336,7 @@ function ArjUI:reportDamage(reset)
   local elapsed = os.time() - (d.sessionStart or os.time())
   local dps = elapsed > 0 and d.session / elapsed or 0
   self:note(string.format("<gold>[Damage] <white>%s<dim_gray> total in %s (%d hits, %.1f dmg/s). Current fight: <white>%s<dim_gray>. Source: %s",
-    fmtNum(d.session), fmtDuration(elapsed), d.sessionHits, dps, fmtNum(d.fight), d.source or "none yet"))
+    fmtNum(d.session), fmtDuration(elapsed), d.sessionHits, dps, fmtNum(d.fight), self:damageSourceLabel()))
 end
 
 -- ------------------------------------------------------------
@@ -5284,7 +5364,7 @@ local scanDirOrder = { "N", "NE", "E", "SE", "S", "SW", "W", "NW", "U", "D" }
 function ArjUI:setupScanFormatter()
   self.scanCounts = {}
   addTrigger(self, "^You quickly scan the area\\.$", function() ArjUI.scanCounts = {} end)
-  addTrigger(self, "^(.+) who is (close by|not far off|a brief walk away|rather far off|in the distance|almost out of sight) (?:to your (north|south|east|west|northeast|northwest|southeast|southwest)|(above|below)(?: you)?)\\.?$", function()
+  local function scanRow()
     if not (ArjUI.settings and ArjUI.settings.scanFormat) then return end
     local who, dist = matches[2], matches[3]
     local dir = (matches[4] and matches[4] ~= "") and matches[4] or matches[5]
@@ -5306,6 +5386,14 @@ function ArjUI:setupScanFormatter()
     ArjUI.scanCounts[short] = c
     if ArjUI.scanTimer then pcall(function() killTimer(ArjUI.scanTimer) end) end
     ArjUI.scanTimer = tempTimer(0.4, function() if ArjUI then ArjUI:summarizeScan() end end)
+  end
+  local range="(close by|not far off|a brief walk away|rather far off|in the distance|almost out of sight) (?:to your (north|south|east|west|northeast|northwest|southeast|southwest)|(above|below)(?: you)?)\\.?$"
+  addTrigger(self, "^(.+) who is "..range, scanRow)
+  addTrigger(self, "^You see (.+?) "..range, function()
+    local figure=matches[2]:lower()
+    if self.game=="newduris" and not (figure:find("crowd",1,true) or figure:match("^%d+ ") or figure:find("silhouettes",1,true)) then
+      scanRow()
+    end
   end)
 end
 
@@ -5585,6 +5673,7 @@ function ArjUI:onShipContacts()
   local c = gmcp.Ship.Contacts
   if type(c) ~= "table" then return end
   local s = self.state.ship
+  if self.game=="newduris" and s.departed and c.shipKey==nil then return end
   if type(c.shipKey) == "string" and c.shipKey ~= s.shipKey then
     s.pendingContacts = shipCopy(c)
     return
