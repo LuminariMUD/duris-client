@@ -1617,3 +1617,9 @@ Existing map behavior passed in
 `/tmp/duris-dual-map-proofs/20261203T224124Z-5665f2ca-maps`.
 Authenticated live checks and the 4.19.1 qualification are tracked in the
 [dual-game plan](dual-game-compatibility.md).
+
+The character-lifetime candidate 2.16.0 passed all 18 `game-session`
+assertions in `/tmp/duris-dual-session-final/20261203T225319Z-0b625de8-game-session`. The preceding run's world-settings, roster and
+Errors captures were inspected. The test covers same-name re-entry, a second
+character, pending room delivery, protocol resync, saved actions, disposal
+of the private send window and suppression of the New Duris roller.

@@ -530,7 +530,7 @@ previous document. Loads can recover a backup left by an interrupted
 replacement. Chat/contact history stays in memory and remains
 available across a connection reset within the loaded UI. UI teardown/profile
 restart clears it. Saved settings are separate from live character state.
-Settings load before background and geometry construction. A profile without
+The SBS automation and custom command files keep their established names. New Duris uses the `_newduris.json` suffix in the same profile. A world switch retires private conversations, pending commands and target menus. New Duris roster recognition suspends character state until the selected character's identity arrives. Settings load before background and geometry construction. A profile without
 `compactHeader` selects Stormwatch; quiet mode persists across reinstall and
 profile restart.
 

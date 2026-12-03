@@ -7,6 +7,7 @@ Compatibility assessment, 2026-12-02. Client 2.14.0.
 ## Implementation handoff
 
 - The assessment is in [PR #61](https://github.com/LuminariMUD/duris-client/pull/61). The first implementation branch is `branch/dual-game-world-selection` in the dedicated `durisclient-dual-game-compatibility` worktree.
+- Map implementation is [PR #62](https://github.com/LuminariMUD/duris-client/pull/62), stacked on #61. Character lifecycle and command isolation are implemented on `branch/dual-game-character-session`. The Mudlet 5.0.1 `game-session` scenario passed 18 assertions including same-name re-entry, world-specific files, canceled timers and suppressed Rust reroll. The map suite initially exposed a screenshot timing dependency in the existing cast scenario. The corrected cast fixture passed separately on the world-selection branch.
 - World selection, both wiki links and map isolation are implemented on the first runtime branch. The `worlds` and `maps` scenarios passed on Mudlet 5.0.1. The world fixture exercised real clicks, both map origins, an overlapping zone and an outstanding download. Character lifecycle, command isolation, panel differences, Rust wire records and final qualification follow in dependent PRs. The existing SBS fixtures remain the regression baseline.
 
 ## What was checked

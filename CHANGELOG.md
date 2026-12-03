@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.0 - 2026-12-04
+
+- Recognize New Duris character selection and retire actions when returning to the roster. Saved login commands run once per entry. Automation, custom commands and private conversations follow the selected game, and the New Duris bonus screen stays under player control.
+
 ## 2.15.0 - 2026-12-04
 
 - The mapper and wiki buttons follow the connected Duris game. Use `ui game sbs` or `ui game newduris` for a proxy or local server and `ui game auto` for hostname detection.

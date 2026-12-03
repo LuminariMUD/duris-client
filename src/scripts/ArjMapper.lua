@@ -1239,13 +1239,14 @@ function ArjMapper:setupHandlers()
     self.handlers = {}
 
     table.insert(self.handlers, registerAnonymousEventHandler("gmcp.Room.Info", function()
-        if gmcp and gmcp.Room and gmcp.Room.Info then
+        if not ArjUI:atAccountMenu() and gmcp and gmcp.Room and gmcp.Room.Info then
             ArjMapper:processRoom(gmcp.Room.Info)
         end
     end))
 
     table.insert(self.handlers, registerAnonymousEventHandler("gmcp.Room.Map", function()
-        if gmcp and gmcp.Room and gmcp.Room.Map then
+        if ArjUI.rustRoster and ArjUI.rosterSelection then ArjUI.entryMap=true end
+        if not ArjUI:atAccountMenu() and gmcp and gmcp.Room and gmcp.Room.Map then
             ArjMapper:processWildernessMap(gmcp.Room.Map)
         end
     end))

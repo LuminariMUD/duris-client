@@ -942,12 +942,16 @@ function ArjUI:resetCharacterState()
   self.timeQuerySilent = false
   self.timeQueryTimer = nil
   self.accountMenuBorder = false
+  self.rustRoster,self.rosterHeader,self.rosterSelection=nil,nil,nil
+  self.entryRoom,self.entryMap=nil,nil
   self.capturing, self.captureBuffer = nil, {}
   self:cancelGroupPaint()
   self:resetShip()
 end
 
 function ArjUI:endSession()
+  if self.currentMenu then self:disposeWidget(self.currentMenu); self.currentMenu=nil end
+  if self.addCmdPopup then self:disposeWidget(self.addCmdPopup); self.addCmdPopup=nil end
   self:invalidateOwnerItems()
   self.combatRevision,self.damageSequence=nil,nil
   for id in pairs(self.timers or {}) do
@@ -1215,6 +1219,8 @@ function ArjUI:onDurisSession()
     self:renderTime()
     self:invalidateOwnerItems()
   end
+  self.rustRoster,self.rosterHeader,self.rosterSelection=nil,nil,nil
+  self.entryRoom,self.entryMap=nil,nil
   self.session={context=data.context,process=data.process,generation=data.generation,
     state=data.state,bodyRevision=character and character.bodyRevision}
   if data.state=="playing" then
@@ -1556,6 +1562,30 @@ function ArjUI:gameStatus()
     self.game or "unknown", self.gameMode, self.gameReason, self.webOrigin or "unavailable")
 end
 
+function ArjUI:gameFile(name)
+  if self.game=="sbs" then return getMudletHomeDir().."/"..name..".json" end
+  if self.game=="newduris" then return getMudletHomeDir().."/"..name.."_newduris.json" end
+end
+
+function ArjUI:atAccountMenu()
+  return self.rustRoster or (self.session and self.session.state~="playing")
+end
+
+function ArjUI:changeWorld()
+  if self.panelGesture then self:finishPanelGesture(self.panelGesture) end
+  for name,chat in pairs(self.privateChats) do
+    local id="tell:"..name
+    if self.maximizedPanel==id then self.maximizedPanel=nil end
+    if chat.window then self:disposeWidget(chat.window) end
+    self.panels[id]=nil
+  end
+  self.privateChats,self.tellContacts={},{}
+  self:renderTellContacts()
+  self:applyPanelLayout()
+  self:loadCustomCommands()
+  if ArjAuto then ArjAuto:load(); ArjAuto:setupKeys() end
+end
+
 function ArjUI:gameCommand(mode)
   if mode and mode~="" then
     if mode~="auto" and not gameOrigins[mode] then
@@ -1564,7 +1594,10 @@ function ArjUI:gameCommand(mode)
     end
     self.gameMode=mode
     self:saveSettings()
-    if self:resolveGame() then self:endSession() end
+    if self:resolveGame() then
+      self:changeWorld()
+      self:endSession()
+    end
   end
   self:note(self:gameStatus())
 end
@@ -2294,7 +2327,9 @@ end
 -- ============================================================
 
 function ArjUI:loadCustomCommands()
-  local data=self:readProfileJSON(getMudletHomeDir().."/arjui_custom_commands.json")
+  self.customCommands={players={},mobs={},objects={},inventory={},equipment={}}
+  local path=self:gameFile("arjui_custom_commands")
+  local data=path and self:readProfileJSON(path)
   if data then
     self.customCommands=data
     cecho("<dim_gray>[ArjUI] Custom commands loaded.\n")
@@ -2302,7 +2337,8 @@ function ArjUI:loadCustomCommands()
 end
 
 function ArjUI:saveCustomCommands()
-  local path=getMudletHomeDir().."/arjui_custom_commands.json"
+  local path=self:gameFile("arjui_custom_commands")
+  if not path then self:note("Select a game with ui game before saving commands."); return false end
   return self:writeProfileJSON(path,self.customCommands,"custom commands")
 end
 
@@ -2653,7 +2689,9 @@ function ArjUI:openPrivateChat(playerName)
       x=0,y="100%-26px",width="100%-60px",height=24},content)
     chat.inputBox:setStyleSheet(self.styles.inputBar)
     local function submit(msg)
-      if msg and msg~="" then send("tell "..name.." "..msg); chat.inputBox:clear() end
+      if self.privateChats[name]==chat and not self:atAccountMenu() and msg and msg~="" then
+        send("tell "..name.." "..msg); chat.inputBox:clear()
+      end
     end
     chat.inputBox:setAction(submit)
     chat.sendButton=makePanel(content,"ArjUI_PrivateChat_"..name.."_send","100%-55px","100%-26px",55,24,self.styles.header)
@@ -2951,6 +2989,13 @@ function ArjUI:registerGMCPHandlers()
   
   -- Prompt-based refresh for immediate updates
   h = registerAnonymousEventHandler("sysDataSendRequest", function(_, command)
+    if self.rustRoster then
+      local selection=trim(command):lower()
+      if self.rosterSelection~=true then
+        self.rosterSelection=(selection=="new" or selection=="n") or selection:match("^%a+$")
+        self.entryRoom,self.entryMap=nil,nil
+      end
+    end
     -- Prefer visible output once another command is sent, including a manual
     -- time request while the automatic reply is missing or still in flight.
     self.timeQuerySilent = false
@@ -2979,7 +3024,7 @@ function ArjUI:registerGMCPHandlers()
   end)
   table.insert(self.eventHandlers, h)
   h = registerAnonymousEventHandler("sysConnectionEvent", function()
-    self:resolveGame()
+    if self:resolveGame() then self:changeWorld() end
     self:endSession()
   end)
   table.insert(self.eventHandlers, h)
@@ -2993,10 +3038,7 @@ function ArjUI:registerGMCPHandlers()
       self:resetExpTracker()
       self:renderTNLBar()
       if self.activeTab == "stats" then self:renderStats() end
-      self.state.npcs, self.state.players = {}, {}
-      self:invalidateRoomMenu()
-      self:renderMobs()
-      self:renderPlayers()
+      self:clearRoomTargets()
       self:renderInventory(); self:renderEq(); self:renderDamage()
     end
   end)
@@ -3069,6 +3111,20 @@ function ArjUI:registerGMCPHandlers()
   self.playerDeathTrigger = self:addRuntimeTrigger("^.*$", function()
     if self.session then return end
     local text = matches[1]
+    if self.game=="newduris" then
+      if text:match("^Account: %S+$") then
+        self.rosterHeader=0
+      elseif self.rosterHeader then
+        if text=="Characters:" then
+          self:endSession()
+          self.rustRoster=true
+        elseif self.rosterHeader<3 and (text=="" or text:match(" ends on %d%d%d%d%-%d%d%-%d%d %(UTC%)%.$")
+            or text:match(" has ended; .+ opens soon%.") or text:match(" has ended%. Entering the game waits")) then
+          self.rosterHeader=self.rosterHeader+1
+        else self.rosterHeader=nil end
+      end
+      return
+    end
     local precededByBorder = self.accountMenuBorder
     self.accountMenuBorder = text == "/" .. string.rep("=", 43) .. "\\"
     if self.initialDataRequested and precededByBorder
@@ -3187,9 +3243,12 @@ end
 
 -- Called once per character login (from Char.Status or the prompt fallback)
 function ArjUI:onLoginDetected()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if self.initialDataRequested then return end
   self.initialDataRequested = true
+  if self.game and ArjAuto then
+    for _,cmd in ipairs(ArjAuto.loginCommands or {}) do send(cmd,false) end
+  end
   -- Render after short delay to allow any pending GMCP data to arrive
   self:after(0.5, function()
     if ArjUI then ArjUI:renderAll() end
@@ -3267,7 +3326,7 @@ function ArjUI:setTankInfo(info, replace)
 end
 
 function ArjUI:onCharVitals()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Char or not gmcp.Char.Vitals then return end
   local v = gmcp.Char.Vitals
   local pname = pick(v, "name", "char", "player")
@@ -3303,8 +3362,15 @@ function ArjUI:onCharVitals()
   if self.activeTab == "stats" then self:renderStats() end
 end
 
+function ArjUI:clearRoomTargets()
+  self.state.npcs,self.state.players={},{}
+  self:invalidateRoomMenu()
+  self:renderMobs(); self:renderPlayers()
+end
+
 function ArjUI:onRoomInfo()
-  if self.session and self.session.state~="playing" then return end
+  if self.rustRoster and self.rosterSelection then self.entryRoom=true end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Room or not gmcp.Room.Info then return end
   local r = gmcp.Room.Info
   self.state.room = r.name or self.state.room
@@ -3340,7 +3406,7 @@ function ArjUI:onRoomInfo()
 end
 
 function ArjUI:onCombatUpdate()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Combat or not gmcp.Combat.Update then return end
   local c = gmcp.Combat.Update
   if type(c) ~= "table" then return end
@@ -3405,7 +3471,7 @@ function ArjUI:onCombatUpdate()
 end
 
 function ArjUI:onGroupStatus()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Group or not gmcp.Group.Status then return end
   local g = gmcp.Group.Status
   self.state.group = g.members or {}
@@ -3421,6 +3487,20 @@ function ArjUI:onCharStatus()
   -- Handle Char.Status for position updates AND player alignment tracking
   if not gmcp or not gmcp.Char or not gmcp.Char.Status then return end
   local s = gmcp.Char.Status
+  if self.rustRoster then
+    if type(s.name)~="string" or not (self.rosterSelection==true or self.rosterSelection==s.name:lower()) then return end
+    self.rustRoster,self.rosterSelection=nil,nil
+    -- A Rust entry can emit Room.Info before its identity snapshot.
+    if self.entryRoom then
+      self:onRoomInfo()
+      if ArjMapper then ArjMapper:processRoom(gmcp.Room.Info) end
+    end
+    if self.entryMap and ArjMapper then ArjMapper:processWildernessMap(gmcp.Room.Map) end
+    self.entryRoom,self.entryMap=nil,nil
+  elseif self.game=="newduris" and not self.session and self.playerName and type(s.name)=="string"
+      and s.name:lower()~=self.playerName:lower() then
+    self:endSession()
+  end
   
   -- Track alignment for any player we receive status for
   if s.name and s.alignment then
@@ -3463,7 +3543,7 @@ function ArjUI:onCharStatus()
 end
 
 function ArjUI:onQuestStatus()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Quest or not gmcp.Quest.Status then return end
   local q = gmcp.Quest.Status
   if q.active == true then
@@ -3480,7 +3560,7 @@ function ArjUI:onQuestStatus()
 end
 
 function ArjUI:onCommChannel()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Comm or not gmcp.Comm.Channel then return end
   local c = gmcp.Comm.Channel
   local channel = c.channel or "unknown"
@@ -3551,7 +3631,7 @@ function ArjUI:onCommChannel()
 end
 
 function ArjUI:onCharAffects()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Char or not gmcp.Char.Affects then return end
   self.state.affects = gmcp.Char.Affects or {}
   self:renderAffects()
@@ -4909,6 +4989,7 @@ end
 
 -- Request data when clicking on a tab - sends command to main console
 function ArjUI:requestTabData(tabName)
+  if self:atAccountMenu() then return end
   if tabName == "gear" then tabName=self.activeGearTab end
   if (tabName=="inv" or tabName=="eq") and self:ownerItemsSupported() then
     self.itemLocation=nil
@@ -5120,6 +5201,7 @@ function ArjUI:setupDamageTracker()
   end)
   addTrigger(self, "^GMCP data streaming disabled\\.$", function()
     ArjUI.damage.gmcpAvailable, ArjUI.damage.source = false, nil
+    ArjUI:clearRoomTargets()
   end)
   addTrigger(self, "^You receive your share of experience\\.$", function() ArjUI:endFight() end)
   addTrigger(self, "^.+ is dead! R\\.I\\.P\\.$", function() ArjUI:endFight() end)
@@ -5474,7 +5556,7 @@ function ArjUI:setupShipText()
 end
 
 function ArjUI:onShipInfo()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Ship or not gmcp.Ship.Info then return end
   if not self.state.ship then self:resetShip() end
   local info = gmcp.Ship.Info
@@ -5497,7 +5579,7 @@ function ArjUI:onShipInfo()
 end
 
 function ArjUI:onShipContacts()
-  if self.session and self.session.state~="playing" then return end
+  if self:atAccountMenu() then return end
   if not gmcp or not gmcp.Ship or not gmcp.Ship.Contacts then return end
   if not self.state.ship then self:resetShip() end
   local c = gmcp.Ship.Contacts
