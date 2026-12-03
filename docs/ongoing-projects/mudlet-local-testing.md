@@ -1606,3 +1606,24 @@ Reviewed the playing strip, title-click menu and Errors view in
 table-form query returning a boolean and checks the working positional query.
 FFmpeg decoded all 15 bundled MP3s to completion. Audible playback, native
 desktop DPI, Mudlet 4.19.1 and live Duris remain unverified.
+
+## 2026-12-04 — keyboard copy from GAME OUTPUT (#60)
+
+Duris 2.14.0, Linux/X11 under Xvfb, 1366×768. The `copy` scenario drags
+over known text, sends each shortcut and checks the system clipboard against
+the exact selection. The split buffer uses different text in the scrollback
+and live panes so copying from the wrong pane fails.
+
+| Mudlet build | GAME OUTPUT keyboard copy | Right-click Copy and both command-line shortcuts |
+| --- | --- | --- |
+| 5.0.1 and 5.1.2 | Both shortcuts left the clipboard unchanged, including in split view | Passed |
+| 5.1.0-ptb-2026-12-02-ee768ef | Passed for a partial line, a multi-line selection and both split panes | Passed |
+
+Reviewed the input checkpoints and Errors views for runs
+`20261203T233442Z-0f8d374d-copy`, `20261203T233330Z-5c38494f-copy` and
+`20261203T233404Z-15fd2c6f-copy`. Rerun with
+`python3 scripts/mudlet_test.py run --scenario copy --mudlet /path/to/mudlet`.
+The fixture allows an unchanged clipboard on the named affected builds only.
+An unexpected value, inconsistent shortcuts, or a failed fallback fails the run.
+
+[Issue #60](https://github.com/LuminariMUD/duris-client/issues/60) tracks release verification on Linux and Windows.
