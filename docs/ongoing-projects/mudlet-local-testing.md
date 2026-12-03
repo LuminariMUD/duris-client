@@ -1616,14 +1616,25 @@ and live panes so copying from the wrong pane fails.
 
 | Mudlet build | GAME OUTPUT keyboard copy | Right-click Copy and both command-line shortcuts |
 | --- | --- | --- |
-| 5.0.1 and 5.1.2 | Both shortcuts left the clipboard unchanged, including in split view | Passed |
+| 4.19.1, 5.0.1 and 5.1.2 | Both shortcuts left the clipboard unchanged, including in split view | Passed |
 | 5.1.0-ptb-2026-12-02-ee768ef | Passed for a partial line, a multi-line selection and both split panes | Passed |
 
-Reviewed the input checkpoints and Errors views for runs
+The 4.19.1 run (`minimum-copy-1796341074`) used the tagged source at
+`f5516c3`, Ubuntu 24.04 and a separate portable profile. It loaded the
+committed package. Reviewed all seven input captures and the empty Lua error log.
+
+Reviewed the 5.x input checkpoints and Errors views for runs
 `20261203T233442Z-0f8d374d-copy`, `20261203T233330Z-5c38494f-copy` and
 `20261203T233404Z-15fd2c6f-copy`. Rerun with
 `python3 scripts/mudlet_test.py run --scenario copy --mudlet /path/to/mudlet`.
 The fixture allows an unchanged clipboard on the named affected builds only.
 An unexpected value, inconsistent shortcuts, or a failed fallback fails the run.
 
-[Issue #60](https://github.com/LuminariMUD/duris-client/issues/60) tracks release verification on Linux and Windows.
+On Windows Server 2025, the same fixture ran against the committed 2.14.0
+package with native mouse and keyboard input. Mudlet 5.1.2 kept the sentinel
+in all four panel cases. The Windows public test build at `ee768ef` copied the
+exact text in each case. Right-click Copy and both command-line shortcuts passed
+on both builds. The [Windows run](https://github.com/LuminariMUD/duris-client/actions/runs/47229964313)
+contains each clipboard result and the reviewed screenshots.
+
+[Issue #60](https://github.com/LuminariMUD/duris-client/issues/60) remains open for the same checks on Linux and Windows when Mudlet ships the fix in a stable release.
