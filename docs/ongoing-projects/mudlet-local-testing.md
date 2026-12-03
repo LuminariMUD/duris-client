@@ -1606,3 +1606,14 @@ Reviewed the playing strip, title-click menu and Errors view in
 table-form query returning a boolean and checks the working positional query.
 FFmpeg decoded all 15 bundled MP3s to completion. Audible playback, native
 desktop DPI, Mudlet 4.19.1 and live Duris remain unverified.
+
+## 2026-12-04 dual-game map selection
+
+Mudlet 5.0.1 / Qt 6.11.1 passed the offline `worlds` and `maps` scenarios.
+The map, both native wiki-button clicks and switched origin were checked in
+`/tmp/duris-dual-world-proofs/20261203T224124Z-a10f9b3c-worlds`.
+Visual review covered the two map checkpoints and the Errors view.
+Existing map behavior passed in
+`/tmp/duris-dual-map-proofs/20261203T224124Z-5665f2ca-maps`.
+Authenticated live checks and the 4.19.1 qualification are tracked in the
+[dual-game plan](dual-game-compatibility.md).

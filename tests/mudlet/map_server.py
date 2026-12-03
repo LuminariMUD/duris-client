@@ -35,6 +35,8 @@ class MapServer:
                     data = b'{"nodes":[{"id":90010}],"edges":[{"from":90010,"to":90011,"direction":42}]}'
                 else:
                     data = (Path(__file__).parent / "fixtures/zone.json").read_bytes()
+                if "/newduris/" in self.path and zone == "9001":
+                    data = data.replace(b"Bronze Gate", b"New Duris Gate")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))

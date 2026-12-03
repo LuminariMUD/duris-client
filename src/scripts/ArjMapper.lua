@@ -12,7 +12,6 @@ ArjMapper = ArjMapper or {}
 -- ============================================================
 
 ArjMapper.config = {
-    apiBase = "https://duris.sbs/api/wiki/zones/",
 
     wildFontSize = 11,
     wildZoom     = 1.4,
@@ -1097,7 +1096,7 @@ local function validZoneData(data)
 end
 
 function ArjMapper:fetchZoneData(zoneId, callback)
-    if not zoneId then return end
+    if not zoneId or not ArjUI.webOrigin then return end
 
     if self.state.zoneData[zoneId] then
         if callback then callback(self.state.zoneData[zoneId]) end
@@ -1108,7 +1107,7 @@ function ArjMapper:fetchZoneData(zoneId, callback)
     if self.requests[zoneId] then return end
     self.requestSerial = (self.requestSerial or 0) + 1
 
-    local url = self.config.apiBase .. tostring(zoneId) .. "/map-data"
+    local url = ArjUI.webOrigin .. "/api/wiki/zones/" .. tostring(zoneId) .. "/map-data"
     local tempFile = getMudletHomeDir() .. "/arjmapper_zone_" .. zoneId .. "_" .. self.requestSerial .. ".json"
     local request = {}
     self.requests[zoneId] = request
@@ -1123,7 +1122,7 @@ function ArjMapper:fetchZoneData(zoneId, callback)
     end
 
     request.success = registerAnonymousEventHandler("sysDownloadDone", function(event, filename)
-        if filename == tempFile then
+        if filename == tempFile and self.requests[zoneId] == request then
             local data
             local file = io.open(filename, "r")
             if file then
@@ -1421,6 +1420,7 @@ function ArjMapper:setupAliases()
 end
 
 function ArjMapper:showStatus()
+    self:out(ArjUI:gameStatus() .. "\n")
     self:out("\n<cyan>══ ArjMapper v1.0 ══<reset>\n")
     self:out(string.format("  Mode: %s\n",
         self.state.inWilderness and "<yellow>Wild<reset>" or "<green>Zone<reset>"))

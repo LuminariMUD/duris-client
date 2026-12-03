@@ -27,7 +27,7 @@ This **Duris** client is maintained by **[LuminariMUD](https://github.com/Lumina
 
 ## Install
 
-You need **Mudlet 4.19.1 or newer**, a Duris profile, and **GMCP enabled** in both the Mudlet profile and the game. Zone maps also need access to `duris.sbs` over HTTPS.
+You need **Mudlet 4.19.1 or newer**, a Duris profile, and **GMCP enabled** in both the Mudlet profile and the game. Use a separate Mudlet profile for each game. The client recognizes `mud.duris.sbs` and `mud.newduris.com` and uses the matching HTTPS wiki for maps. For a proxy or local server, select `ui game sbs` or `ui game newduris`. `ui game auto` restores hostname detection.
 
 1. **[Download duris-client.mpackage](https://github.com/LuminariMUD/duris-client/releases/latest/download/duris-client.mpackage)** from the [latest release](https://github.com/LuminariMUD/duris-client/releases/latest). Each release lists its changes and a SHA-256 checksum; you do not need to build it yourself.
 2. Open your Duris profile in Mudlet.
@@ -157,7 +157,7 @@ flowchart TB
     linkStyle default stroke:#8c6e46,stroke-width:1.5px
 ```
 
-Most live panels use GMCP. Supporting servers supply the clock, explicit session/body transitions, outgoing applied-damage events and owner inventory/equipment snapshots. GEAR item links open normal actions or request a container's direct contents; expired selectors never become keyword targets. Chat tabs and private history retain validated server URL links and recipient colors. Older servers keep the text/prompt fallback for time, tank and gear, and the legacy damage-round/text source. WHO still captures game text. Several display helpers were adapted from the community "lielz scripts" collection; see [`docs/ongoing-projects/lielz-port.md`](docs/ongoing-projects/lielz-port.md). Zone layouts come from `https://duris.sbs/api/wiki/zones/{zoneId}/map-data` and are cached in memory. The mapper listens to `Room.Info` and `Room.Map` directly.
+Most live panels use GMCP. Supporting servers supply the clock, explicit session/body transitions, outgoing applied-damage events and owner inventory/equipment snapshots. GEAR item links open normal actions or request a container's direct contents; expired selectors never become keyword targets. Chat tabs and private history retain validated server URL links and recipient colors. Older servers keep the text/prompt fallback for time, tank and gear, and the legacy damage-round/text source. WHO still captures game text. Several display helpers were adapted from the community "lielz scripts" collection; see [`docs/ongoing-projects/lielz-port.md`](docs/ongoing-projects/lielz-port.md). Zone layouts come from the selected game's `/api/wiki/zones/{zoneId}/map-data` endpoint and are cached in memory for that world. The mapper listens to `Room.Info` and `Room.Map` directly.
 
 See the [design guide](docs/DESIGN.md) for panel proportions, visual conventions, interactions, data sources, and lifecycle behavior.
 

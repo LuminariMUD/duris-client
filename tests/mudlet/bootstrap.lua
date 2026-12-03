@@ -113,10 +113,14 @@ send = function(command, echo)
 end
 T.originalDownload = downloadFile
 downloadFile = function(path, url, ...)
-  assert(url:sub(1,#T.config.map_base)==T.config.map_base, "offline test attempted a public map request")
-  return T.originalDownload(path, url, ...)
+  local zone = url:match("^https://duris%.sbs/api/wiki/zones/(%d+/map%-data)$")
+  if not zone then
+    zone = "newduris/" .. assert(url:match("^https://www%.newduris%.com/api/wiki/zones/(%d+/map%-data)$"),
+      "offline test attempted an unexpected map request")
+  end
+  return T.originalDownload(path, T.config.map_base .. zone, ...)
 end
-ArjMapper.config.apiBase = T.config.map_base
+if T.config.scenario~="worlds" then ArjUI:gameCommand("sbs") end
 T.alias = tempAlias("^duris-test ([a-z0-9-]+)$", function() T.dispatch(matches[2]) end)
 T.write("ready", {scenario="ready"})
 end)

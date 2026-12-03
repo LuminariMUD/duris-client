@@ -1532,10 +1532,48 @@ function ArjUI:workspaceGeometry(w,h)
   return x,top,math.max(0,w-2*x),math.max(0,h-top-bottom),bottom
 end
 
+local gameOrigins = {sbs="https://duris.sbs", newduris="https://www.newduris.com"}
+local gameHosts = {["mud.duris.sbs"]="sbs", ["duris.sbs"]="sbs",
+  ["mud.newduris.com"]="newduris", ["newduris.com"]="newduris"}
+
+function ArjUI:resolveGame()
+  local host = getConnectionInfo()
+  host = type(host)=="string" and host:lower():gsub("%.$","") or ""
+  local game = self.gameMode
+  if game=="auto" then game=gameHosts[host] end
+  self.gameReason = self.gameMode~="auto" and "profile override" or (game and "hostname" or "unrecognized host")
+  local changed = self.game ~= game
+  self.game, self.webOrigin = game, gameOrigins[game]
+  if changed and ArjMapper then
+    ArjMapper.state.zoneData = {}
+    ArjMapper.state.lastZoneId = nil
+  end
+  return changed
+end
+
+function ArjUI:gameStatus()
+  return string.format("Game: %s (%s, %s) | Maps: %s",
+    self.game or "unknown", self.gameMode, self.gameReason, self.webOrigin or "unavailable")
+end
+
+function ArjUI:gameCommand(mode)
+  if mode and mode~="" then
+    if mode~="auto" and not gameOrigins[mode] then
+      self:note("Usage: ui game auto|sbs|newduris")
+      return
+    end
+    self.gameMode=mode
+    self:saveSettings()
+    if self:resolveGame() then self:endSession() end
+  end
+  self:note(self:gameStatus())
+end
+
 function ArjUI:init()
   self:kill()
   self.hidden = false
   self:loadSettings()
+  self:resolveGame()
   
   local w, h = getMainWindowSize()
 
@@ -1647,7 +1685,7 @@ function ArjUI:init()
     QLabel:hover { background-color: #16140f; color: #9df; border-color: #8c6e46; }
   ]])
   self.globeBtn:echo("<center>🌐</center>")
-  self.globeBtn:setClickCallback(function() openUrl("https://duris.sbs/wiki/map") end)
+  self.globeBtn:setClickCallback(function() if self.webOrigin then openUrl(self.webOrigin.."/wiki/map") end end)
   self.globeBtn:setOnEnter(function() self.globeBtn:setCursor("PointingHand") end)
   self.globeBtn:setOnLeave(function() self.globeBtn:setCursor("Arrow") end)
   
@@ -1656,7 +1694,7 @@ function ArjUI:init()
   styleSafe(self.areaLabel, self.styles.areaName)
   labelSet(self.areaLabel, "Unknown Area")
   self.areaLabel:setClickCallback(function()
-    if self.state.zoneId then openUrl("https://duris.sbs/wiki/zones/" .. tostring(self.state.zoneId)) end
+    if self.webOrigin and self.state.zoneId then openUrl(self.webOrigin.."/wiki/zones/"..tostring(self.state.zoneId)) end
   end)
   self.areaLabel:setOnEnter(function()
     if self.state.zoneId then styleSafe(self.areaLabel, self.styles.areaNameHover); self.areaLabel:setCursor("PointingHand") end
@@ -2800,6 +2838,7 @@ function ArjUI:debugReportLines()
   add("Window: %sx%s; UI %s%s", tostring(mw or "?"), tostring(mh or "?"),
     self.hidden and "hidden (ui off)" or "shown",
     self.maximizedPanel and ("; maximized " .. self.maximizedPanel) or "")
+  add("%s", self:gameStatus())
   local host, port, connected = try(getConnectionInfo)
   add("Connection: %s:%s %s", tostring(host or "?"), tostring(port or "?"),
     connected and "connected" or "not connected")
@@ -2939,7 +2978,10 @@ function ArjUI:registerGMCPHandlers()
     end
   end)
   table.insert(self.eventHandlers, h)
-  h = registerAnonymousEventHandler("sysConnectionEvent", function() self:endSession() end)
+  h = registerAnonymousEventHandler("sysConnectionEvent", function()
+    self:resolveGame()
+    self:endSession()
+  end)
   table.insert(self.eventHandlers, h)
   h = registerAnonymousEventHandler("sysProtocolDisabled", function(_, protocol)
     if protocol=="GMCP" then
@@ -4917,6 +4959,7 @@ function ArjUI:loadSettings()
   self.shipMode, self.f3Paused = "bridge", false
   for k, v in pairs(self.settingsDefaults) do self.settings[k] = v end
   local data=self:readProfileJSON(getMudletHomeDir().."/arjui_settings.json")
+  self.gameMode = data and gameOrigins[data.gameMode] and data.gameMode or "auto"
   self.sound = self:normalizeSound(data and data.sound)
   self.music = self:normalizeMusic(data and data.music)
   if data then
@@ -4931,6 +4974,7 @@ end
 function ArjUI:saveSettings()
   local path = getMudletHomeDir() .. "/arjui_settings.json"
   local data = {}; for key,value in pairs(self.settings or self.settingsDefaults) do data[key]=value end
+  data.gameMode=self.gameMode
   data.shipMode=self.shipMode or "bridge"
   if self.f3Paused then data.f3Paused = true end
   if self.sound then data.sound = self:normalizeSound(self.sound) end
@@ -6074,6 +6118,7 @@ function ArjUI:showHelp()
   self:note("<white>ui sound<dim_gray>              sound alerts (off by default): tells, chat, low HP/moves, banners")
   self:note("<white>ui music<dim_gray>              music player (top right): track list, play/pause/next, volume, shuffle")
   self:note("<white>ui damage<dim_gray>             session damage report; <white>ui damage reset<dim_gray> clears it")
+  self:note("<white>ui game [auto|sbs|newduris]<dim_gray>  show or select the connected world")
   self:note("<white>ui layout<dim_gray>             panel controls and reset; right-click a panel title for actions")
   self:note("<white>ui set<dim_gray>                list toggles; <white>ui set <name> on|off<dim_gray> changes one")
   self:note("<white>ui set compactHeader on|off<dim_gray>  quiet gradient (on) or Stormwatch scenery (off)")
@@ -7103,6 +7148,7 @@ function ArjUI:setupAliases()
     if ArjUI then ArjUI:showDebugReport() end
   end)
   
+  table.insert(self.portAliases, tempAlias("^ui game(?: (.*))?$", function() self:gameCommand(matches[2]) end))
   table.insert(self.portAliases, tempAlias("^ui layout(?: (reset|lock|unlock))?$", function() ArjUI:layoutCommand(matches[2]) end))
   table.insert(self.portAliases, tempAlias("^ui panel ([a-z0-9_:]+) (show|hide|minimize|restore|maximize|dock|float|lock|unlock)$", function()
     ArjUI:panelAction(matches[2],matches[3])

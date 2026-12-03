@@ -139,7 +139,6 @@ T.steps({
  end},
  {name="reinstall-active-stream",run=function()
   installPackage(T.run.."/duris-client.mpackage")
-  ArjMapper.config.apiBase=T.config.map_base
  end,wait=.65,verify=function()
   T.check(ArjUI.gmcpNegotiation.subscriptions==1 and ArjUI.prepLabel.message=="HOLD 0:17"
     and not ArjUI.gmcpRetryTimer,"reinstall requests and receives a fresh estimate for an already active stream")

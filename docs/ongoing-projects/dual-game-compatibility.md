@@ -4,6 +4,11 @@ Compatibility assessment, 2026-12-02. Client 2.14.0.
 
 **Keep one package. Add one profile setting for the game, default it to automatic, and continue deciding protocol features from what the connection actually supplies.** Both servers send the 11 gameplay GMCP packages the client already consumes. The work that matters is choosing the right world's maps and links, recognizing when a character leaves play, adapting the spell panel, and preventing commands from using ambiguous targets or the wrong game's saved settings. New Duris can support a useful client entirely through client changes. Exact SBS damage accounting, scoped item actions and a continuous preparation timer would require more information from the Rust server.
 
+## Implementation handoff
+
+- The assessment is in [PR #61](https://github.com/LuminariMUD/duris-client/pull/61). The first implementation branch is `branch/dual-game-world-selection` in the dedicated `durisclient-dual-game-compatibility` worktree.
+- World selection, both wiki links and map isolation are implemented on the first runtime branch. The `worlds` and `maps` scenarios passed on Mudlet 5.0.1. The world fixture exercised real clicks, both map origins, an overlapping zone and an outstanding download. Character lifecycle, command isolation, panel differences, Rust wire records and final qualification follow in dependent PRs. The existing SBS fixtures remain the regression baseline.
+
 ## What was checked
 
 - **Client** — `LuminariMUD/duris-client` at `f6064a7996c4`. All three Lua scripts are loaded by the same XML skeleton. The handlers, triggers, keybindings and HTTP requests live in Lua. The existing wire fixtures were built from the C server and supplemented with synthetic cases. They are the SBS regression baseline. [Package skeleton](../../src/package.xml) · [Fixture provenance](../../tests/mudlet/fixtures/README.md)
