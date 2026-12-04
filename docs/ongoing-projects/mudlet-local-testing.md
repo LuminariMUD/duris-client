@@ -1724,3 +1724,31 @@ The exact final ship correction also passed `connections` on Mudlet 4.19.1,
 live accounts were rented at their original inns and disconnected. The
 standalone evidence archive for the stack is
 `~/.local/share/duris-client-dev/dual-game-qualification-20261204/`.
+
+## 2026-12-04 GAME OUTPUT text size and timestamp wrap (2.18.0)
+
+Candidate `3fe8184` (PR #71), Mudlet 5.1.2 / Qt 6.11.3 under WSL2/Xvfb. The full
+suite passed all 41 expectations (35 ordinary plus 6 intentional failures),
+2285 assertions, with the four known 5.1.2 clipboard skips in `copy`. `font`
+(33) and `console` (83) now measure wrapping from the rows of one long unbroken
+line (`T.wrapWidth`), because `getColumnCount` is the widget's width and not
+the wrap width: at size 10 it reports 94 while text wraps at 91.
+
+- Throwaway runs printed a 400-character line at sizes 7-14, 16, 18, 20 and 24.
+  Every screenshot shows complete rows, including the sizes where Geyser's wrap
+  width is larger than `getColumnCount` (146 against 135 at size 7).
+- Changing the size while the interface was hidden, maximized, floating at
+  minimum size, and scrolled back kept the size, wrap and scroll position.
+- With `ui set timestamps on`, master 2.17.2 drew 78 of a row's 91 characters;
+  the candidate wraps at 78 and each row continues where the last one ended.
+  `console` fails without the fix on its new 13-character check.
+- Reviewed: the `font` checkpoints and empty Errors view, the timestamp
+  before/after captures, and the header at 1366x768 with the music strip.
+  The rest of the suite's screenshots were not reviewed again.
+- Pinned Luacheck 1.2.0 and Ruff 0.14.10, the lint, release and controller
+  unit tests, and `scripts/release.py` package validation passed.
+
+Not run: Mudlet 4.19.1 (its tagged Geyser source has the same `setFontSize`
+re-wrap and the same 13-character time column), a live game, and a physical
+desktop's fonts and DPI. Evidence:
+`~/.local/share/duris-client-dev/pr71-output-font-20261204/`.
