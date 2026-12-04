@@ -1649,7 +1649,7 @@ The captures show the New Duris catalog in SPELLS and the SBS protocol
 instruments. All three Errors collections were empty.
 
 The follow-up 2.17.2 ship viewport change passed the existing 110-assertion
-`connections` case on both runtimes:
+`connections` case. The first 5.0.1 and 5.1.2 confirmations were:
 `/tmp/duris-dual-scroll-final501/20261204T002457Z-4704dbfd-connections`
 and `/tmp/duris-dual-scroll-final512/20261204T002457Z-1f517682-connections`. The 5.1.2 result fixes the 22-to-26 scroll jump noted in the
 earlier GMCP adoption log. See the [implementation handoff](dual-game-compatibility.md)

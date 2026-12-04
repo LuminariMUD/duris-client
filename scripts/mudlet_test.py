@@ -398,13 +398,19 @@ def prepare(args):
         write_json(run / "run.json", config)
     check = '''local run = assert(os.getenv("DURIS_TEST_RUN"))
 local f=assert(io.open(run.."/run.json")); local c=yajl.to_value(f:read("*a")); f:close()
-tempTimer(1, function()
+local deadline=getEpoch()+10
+local function checkReady()
  assert(getProfileName()=="Duris-Visual" and getMudletHomeDir()==(c.expected_profile or c.profile), "wrong isolated profile")
  assert(select(3,getConnectionInfo())==false, "connected fixture profile")
  assert(ArjUI and ArjUI.VERSION==c.candidate.version and ArjUI.main, "wrong candidate")
- assert(ArjMapper and ArjMapper.ui.zoneContainer and ArjAuto, "scripts not ready")
+ if not (ArjMapper and ArjMapper.ui.zoneContainer and ArjAuto) then
+   assert(getEpoch()<deadline, "scripts not ready")
+   tempTimer(.2, checkReady)
+   return
+ end
  local o=assert(io.open(run.."/candidate-ready.json","w")); o:write(yajl.to_string({run_id=c.run_id,scenario="candidate"})); o:close()
-end)
+end
+tempTimer(1, checkReady)
 '''
     if args.fault == "wrong-candidate":
         check = check.replace("c.candidate.version", '"0.0.0"')

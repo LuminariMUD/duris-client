@@ -6306,15 +6306,16 @@ function ArjUI:renderShip()
     if self:panelIsVisible("character") and self.activeTab=="ship" and lines-saved.top>rows then
       local line=saved.top+rows
       box:scrollTo(line)
-      if rows~=saved.rows and box:getScroll()==line then
+      if rows>saved.rows then
         -- clear() closed the split. Qt may shrink the viewport one event later.
-        -- Correct only this repaint and only if the reader has not moved.
+        -- Ignore later paints and positions outside the viewport adjustment.
         local paint=self.shipPaintCount
         self:after(0,function()
           if self.shipBox~=box or self.shipPaintCount~=paint or self.activeTab~="ship"
-              or not self:panelIsVisible("character") or box:getScroll()~=line then return end
+              or not self:panelIsVisible("character") then return end
           local settled=getRowCount(box.name)
-          if rows~=settled then box:scrollTo(saved.top+settled) end
+          local target,cursor=saved.top+settled,box:getScroll()
+          if settled<rows and cursor>target and cursor<=line then box:scrollTo(target) end
         end)
       end
     end

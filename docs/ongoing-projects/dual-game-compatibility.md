@@ -17,8 +17,9 @@ stack in this order. Each branch targets the one above it.
 | [#64](https://github.com/LuminariMUD/duris-client/pull/64) | `branch/dual-game-character-session` | Roster and re-entry detection, once-per-entry commands, separate gameplay settings and private send windows |
 | [#66](https://github.com/LuminariMUD/duris-client/pull/66) | `branch/dual-game-panel-compatibility` | Spell reports and paging, target actions, clock and combat text, ships, scans and captured Rust wire replay |
 | [#69](https://github.com/LuminariMUD/duris-client/pull/69) | `branch/dual-game-qualification` | Live enemy-only prompts, minimum-version paging, stream withdrawal, cross-version and live qualification |
+| [#70](https://github.com/LuminariMUD/duris-client/pull/70) | `branch/dual-game-ship-scroll` | Preserve the visible ship-detail section on 5.0.1 and 5.1.2 |
 
-The ship-scroll follow-up is stacked on #69 and contains the complete 2.17.2 package. Run `ui game` or
+The final package on #70 contains all preceding changes. Run `ui game` or
 `ui debug` to inspect the selection. Production hostnames resolve in
 `auto` mode. Proxies and private copies use an explicit `sbs` or `newduris`
 override. The implementation uses the host and the player's choice for
@@ -144,7 +145,7 @@ For a future change, start with `worlds`, `game-session`, `newduris-wire` and
 The live-account credentials and captured live sessions are excluded from the
 repository. The [runtime log](mudlet-local-testing.md) records run identifiers.
 
-A separate ship-ledger check on Mudlet 5.1.2 exposed a pre-existing four-line jump when new contacts arrived. The native scrollback had 11 visible rows before repaint, temporarily reported 15 after clearing, then reopened at 11. The follow-up branch `branch/dual-game-ship-scroll` observes the reopened viewport before correcting its scroll position. It leaves a reader's subsequent scroll input alone. The existing 110-assertion `connections` scenario passed on both 5.0.1 and 5.1.2. Both server dialects use the same ledger.
+A separate ship-ledger check on Mudlet 5.1.2 exposed a pre-existing four-line jump when new contacts arrived. The native scrollback had 11 visible rows before repaint, temporarily reported 15 after clearing, then reopened at 11. The follow-up branch `branch/dual-game-ship-scroll` observes the reopened viewport before correcting its scroll position. The corrective scroll only applies to the same repaint and a cursor inside the range affected by the viewport change. The existing 110-assertion `connections` scenario passed on 4.19.1, 5.0.1 and 5.1.2. Both server dialects use the same ledger.
 
 The external item to recheck is SBS zone-map HTTPS delivery. On a connected
 SBS profile, use `mapper status`, `mapper reload` and `look` in an indoor
