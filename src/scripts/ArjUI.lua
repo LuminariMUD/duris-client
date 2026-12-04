@@ -3005,13 +3005,9 @@ function ArjUI:registerGMCPHandlers()
   
   -- Prompt-based refresh for immediate updates
   h = registerAnonymousEventHandler("sysDataSendRequest", function(_, command)
-    if self.rustRoster then
-      local selection=trim(command):lower()
-      if self.rosterSelection~=true then
-        self.rosterSelection=(selection=="new" or selection=="n") or selection:match("^%a+$")
-        self.entryRoom,self.entryMap=nil,nil
-      end
-    end
+    -- Any answer to the roster can start an entry. With game data switched
+    -- off, later commands follow before the identity snapshot confirms it.
+    if self.rustRoster and trim(command)~="" then self.rosterSelection=true end
     -- Prefer visible output once another command is sent, including a manual
     -- time request while the automatic reply is missing or still in flight.
     self.timeQuerySilent = false
@@ -3505,7 +3501,7 @@ function ArjUI:onCharStatus()
   if not gmcp or not gmcp.Char or not gmcp.Char.Status then return end
   local s = gmcp.Char.Status
   if self.rustRoster then
-    if type(s.name)~="string" or not (self.rosterSelection==true or self.rosterSelection==s.name:lower()) then return end
+    if type(s.name)~="string" or not self.rosterSelection then return end
     self.rustRoster,self.rosterSelection=nil,nil
     -- A Rust entry can emit Room.Info before its identity snapshot.
     if self.entryRoom then
