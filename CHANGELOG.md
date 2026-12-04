@@ -2,7 +2,7 @@
 
 ## 2.16.0 - 2026-12-04
 
-- Recognize New Duris character selection and retire actions when returning to the roster. Saved login commands run once per entry. Automation, custom commands and private conversations follow the selected game, and the New Duris bonus screen stays under player control.
+- Recognize New Duris character selection and retire actions when returning to the roster. Saved login commands run once per entry, and upgrading the package while playing does not repeat them. Automation, custom commands and private conversations follow the selected game, and the New Duris bonus screen stays under player control.
 
 ## 2.15.0 - 2026-12-04
 
