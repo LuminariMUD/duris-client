@@ -5320,7 +5320,7 @@ function ArjUI:setupDamageTracker()
       ArjUI:addDamage(tonumber(n), "text")
     end
   end)
-  addTrigger(self, "^GMCP data streaming disabled\\.$", function()
+  addTrigger(self, "^(?:GMCP data streaming disabled\\.|GMCP off\\. No game data will be sent over GMCP\\.)$", function()
     ArjUI.damage.gmcpAvailable, ArjUI.damage.source = false, nil
     ArjUI:retireProtocolActions()
   end)

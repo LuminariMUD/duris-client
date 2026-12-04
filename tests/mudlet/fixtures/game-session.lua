@@ -58,7 +58,7 @@ T.steps({
     T.emit("Group.Status",{members={{name="Old ally"}},size=1})
     T.emit("Ship.Contacts",{contacts={{id="AA",bearing=10,you_targeting=true}}})
     ArjAuto:startTimer("contacts",3,"stale-action")
-    feedTriggers("GMCP data streaming disabled.\n")
+    feedTriggers("GMCP off. No game data will be sent over GMCP.\n")
     T.check(#ArjUI.state.group==0 and not ArjAuto:targetContact() and not next(ArjAuto.timers),"stream withdrawal retires group and ship actions")
     T.check(#ArjUI.state.npcs==0 and #ArjUI.state.players==0,"in-game GMCP toggle invalidates room targets")
     expandAlias("ui game sbs")
