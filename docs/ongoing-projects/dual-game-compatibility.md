@@ -140,6 +140,25 @@ GMCP bootstrap; supplementary edge cases are identified in the provenance.
 | Cross-world state | `worlds` uses actual wiki-button clicks, an unrecognized host and two different zone graphs with the same ID. `game-session` exercises entry, repeated status, invalidated room/ship/group actions, timers, gameplay files and private contacts. SBS versioned streams continue through `protocol-wire`. |
 | Runtime environments | The reference is the checksum-verified Mudlet 5.0.1 AppImage. The live workstation also ran 5.1.2. Its first-run settings tour can cover the map; the automated profile acknowledges that tour before testing native pointer actions. The minimum runtime was built from the upstream `Mudlet-4.19.1` tag (`f5516c367ab0`) in an isolated Qt 5 container and ran in its own portable profile. |
 
+**Final package verification (2.17.2).** The full reference suite at runtime
+commit `e340b1a` passed **39/39** in an isolated Linux desktop running the
+checksum-verified Mudlet 5.0.1 AppImage. That comprises 33 ordinary scenarios
+and six expected failure/isolation outcomes. The suite verified normal
+shutdown and cleanup for every case. The same package passed all 182 assertions
+from `connections`, `game-session`, `newduris-wire` and `protocol-wire` on
+4.19.1. The final 5.1.2 ship reading-position test passed all 110 assertions.
+The 9 lint, 11 controller and 15 release unit tests and the release-payload
+comparison passed. Package SHA-256:
+`aa334f9924bcdde33988e219fc8372a30cfa613140e8ea4eb8a5a2c63542d6df`.
+
+The retained workstation evidence is
+`~/.local/share/duris-client-dev/dual-game-qualification-20261204/`.
+It contains per-case assertions and manifests, the reference-suite verdict,
+reviewed screenshots, the minimum-version results, and redacted live checks.
+The live records identify the 2.17.1 archive tested on both games. All
+runtime changes after that archive are confined to the separately verified
+ship-detail repaint. The PR links above provide the independent hosted checks.
+
 For a future change, start with `worlds`, `game-session`, `newduris-wire` and
 `protocol-wire`, then run the full registered suite and inspect screenshots.
 The live-account credentials and captured live sessions are excluded from the

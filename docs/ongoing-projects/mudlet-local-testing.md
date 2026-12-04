@@ -1654,3 +1654,19 @@ The follow-up 2.17.2 ship viewport change passed the existing 110-assertion
 and `/tmp/duris-dual-scroll-final512/20261204T002457Z-1f517682-connections`. The 5.1.2 result fixes the 22-to-26 scroll jump noted in the
 earlier GMCP adoption log. See the [implementation handoff](dual-game-compatibility.md)
 for the PR stack and the final verification record.
+
+The final 2.17.2 runtime commit was `e340b1a`. Its isolated Linux reference
+suite passed all 39 expectations (33 ordinary plus 6 intentional failures).
+Review covered the 33 final screenshots and the map, account roster, rendered
+spell catalog, SBS wire panels, ship scroll and Errors checkpoints. An early
+reference run had checked the delayed mapper widget before startup completed.
+The probe now waits for the actual widget within a bounded window. The
+final installed-code check still requires all three scripts and the expected
+profile and version.
+
+The exact final ship correction also passed `connections` on Mudlet 4.19.1,
+5.0.1 and 5.1.2 (110 assertions on each). On 4.19.1, `game-session` (21),
+`newduris-wire` (36) and `protocol-wire` (15) passed again on 2.17.2. Both
+live accounts were rented at their original inns and disconnected. The
+standalone evidence archive for the stack is
+`~/.local/share/duris-client-dev/dual-game-qualification-20261204/`.
