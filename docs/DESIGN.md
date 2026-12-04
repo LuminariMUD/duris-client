@@ -423,7 +423,8 @@ state and pending actions.
 to room/map events. `ArjAuto` owns its aliases, triggers, keys, and timers;
 it reads ArjUI state to decide when an enabled behavior may act. ArjUI also
 hands scan summaries to automation and resets its pending actions on session
-changes. ArjAuto's saved login commands use its own game-text triggers.
+changes. Saved login commands run once when ArjUI detects a character entry;
+reinstalling the package on a live entry does not repeat them.
 Loot splits associate dice with the local character and the outstanding sides
 and roll index, ignoring unrelated, duplicate and invalid results. Up to 100
 tickets use one die; larger splits (up to 500 tickets) combine two 100-sided
@@ -532,7 +533,7 @@ previous document. Loads can recover a backup left by an interrupted
 replacement. Chat/contact history stays in memory and remains
 available across a connection reset within the loaded UI. UI teardown/profile
 restart clears it. Saved settings are separate from live character state.
-Settings load before background and geometry construction. A profile without
+The SBS automation and custom command files keep their established names. New Duris uses the `_newduris.json` suffix in the same profile. A world switch retires private conversations, pending commands and target menus. New Duris roster recognition suspends character state until the player has answered the roster and a character's identity arrives. Settings load before background and geometry construction. A profile without
 `compactHeader` selects Stormwatch; quiet mode persists across reinstall and
 profile restart.
 

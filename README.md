@@ -27,7 +27,7 @@ This **Duris** client is maintained by **[LuminariMUD](https://github.com/Lumina
 
 ## Install
 
-You need **Mudlet 4.19.1 or newer**, a Duris profile, and **GMCP enabled** in both the Mudlet profile and the game. Use a separate Mudlet profile for each game. The client recognizes `mud.duris.sbs` and `mud.newduris.com` and uses the matching HTTPS wiki for maps. For a proxy, a local server or another hostname, select `ui game sbs` or `ui game newduris`; the client says so when it connects to a host it does not recognize. `ui game auto` restores hostname detection.
+You need **Mudlet 4.19.1 or newer**, a Duris profile, and **GMCP enabled** in both the Mudlet profile and the game. Use a separate Mudlet profile for each game. The client recognizes `mud.duris.sbs` and `mud.newduris.com` and uses the matching HTTPS wiki for maps. For a proxy, a local server or another hostname, select `ui game sbs` or `ui game newduris`; the client says so when it connects to a host it does not recognize. `ui game auto` restores hostname detection. When a profile is shared, each game has its own automation and custom commands, and both stay idle until a game is known. Returning to the New Duris roster clears character actions. The SBS stat roller stays inactive on New Duris.
 
 1. **[Download duris-client.mpackage](https://github.com/LuminariMUD/duris-client/releases/latest/download/duris-client.mpackage)** from the [latest release](https://github.com/LuminariMUD/duris-client/releases/latest). Each release lists its changes and a SHA-256 checksum; you do not need to build it yourself.
 2. Open your Duris profile in Mudlet.

@@ -38,7 +38,7 @@ ArjAuto.varDefaults = {
   contactsInterval = "2", rollThreshold = "20.5",
 }
 
-function ArjAuto:path() return getMudletHomeDir() .. "/arjauto.json" end
+function ArjAuto:path() return ArjUI:gameFile("arjauto") end
 
 function ArjAuto:load()
   self.settings = {}
@@ -48,7 +48,8 @@ function ArjAuto:load()
   self.rescueList = {}
   self.bidScores = {}
   self.loginCommands = {}
-  local data=ArjUI:readProfileJSON(self:path())
+  local path=self:path()
+  local data=path and ArjUI:readProfileJSON(path)
   if not data then return end
   for k, v in pairs(type(data.settings)=="table" and data.settings or {}) do
     if self.toggleDefaults[k] ~= nil then self.settings[k] = (v == true) end
@@ -62,7 +63,9 @@ function ArjAuto:load()
 end
 
 function ArjAuto:save()
-  return ArjUI:writeProfileJSON(self:path(),{
+  local path=self:path()
+  if not path then ArjUI:note("Select a game with ui game before saving automation."); return false end
+  return ArjUI:writeProfileJSON(path,{
     settings = self.settings, vars = self.vars, rescueList = self.rescueList,
     bidScores = self.bidScores, loginCommands = self.loginCommands,
   },"automation settings and bid scores (changes remain in this session)")
@@ -120,8 +123,12 @@ local function firstWord(s)
   return (tostring(s or ""):match("^(%S+)") or "")
 end
 
-local function addTrigger(pattern, fn)
-  local id = tempRegexTrigger(pattern, fn)
+local function addTrigger(pattern, fn, chargen)
+  local id = tempRegexTrigger(pattern, function()
+    if chargen then
+      if ArjUI.game=="sbs" then fn() end
+    elseif ArjUI.game and not ArjUI:atAccountMenu() then fn() end
+  end)
   table.insert(ArjAuto.triggers, id)
   return id
 end
@@ -169,6 +176,9 @@ function ArjAuto:resetSession()
   for _, id in pairs(self.timers or {}) do killTimer(id) end
   self.pendingTimers, self.timers = {}, {}
   self.rescueLocked, self.fleeStabArmed, self.contactsWanted = false, false, false
+  self.idString=nil
+  self.epic={completed={},canReport=false}
+  self.roll={score=0,count=0,best=0}
   self.rebash = {generic=false, target=false, inLag=false}
   self.split = { bids = {}, dice = {}, pending = 0, caught = 0, result = 0, spend = false }
 end
@@ -496,6 +506,7 @@ function ArjAuto:setupShipTriggers()
 end
 
 function ArjAuto:startTimer(name, interval, command, condition)
+  if not ArjUI.game or ArjUI:atAccountMenu() then return end
   self:stopTimer(name)
   interval = math.max(0.3, tonumber(interval) or 1)
   self.timers[name] = tempTimer(interval, function()
@@ -732,7 +743,7 @@ function ArjAuto:setupRollerTriggers()
     r.score = r.score + a + b
     if la then note(la .. " " .. matches[2]) end
     if lb then note(lb .. " " .. matches[4]) end
-  end)
+  end,true)
   addTrigger("^Place your bonuses as you think will fit your playing style", function()
     if not on("roller") then return end
     local r = ArjAuto.roll
@@ -748,7 +759,7 @@ function ArjAuto:setupRollerTriggers()
       send("y", false)
     end
     r.score = 0
-  end)
+  end,true)
 end
 
 -- ============================================================
@@ -757,8 +768,7 @@ end
 
 function ArjAuto:setupLoginTriggers()
   addTrigger("(?:^Retrieving rented items from storage\\.\\.\\.$|^Reconnecting\\.$|^You break camp and get ready to move on\\.\\.\\.$)", function()
-    for _, cmd in ipairs(ArjAuto.loginCommands or {}) do send(cmd, false) end
-    ArjAuto.epic = { completed = {}, canReport = false }
+    if ArjUI.game=="sbs" then ArjUI:onLoginDetected() end
   end)
 end
 
@@ -1110,7 +1120,7 @@ end
 function ArjAuto:setupKeys()
   for _, id in ipairs(self.keys) do pcall(function() killKey(id) end) end
   self.keys = {}
-  if not on("shipKeys") then return end
+  if not ArjUI.game or not on("shipKeys") then return end
   local km = mudlet and mudlet.keymodifier or {}
   local ctrl = km.Control or 67108864
   local ctrlShift = (km.Control or 67108864) + (km.Shift or 33554432)
@@ -1131,7 +1141,9 @@ function ArjAuto:setupKeys()
   for _, b in ipairs(binds) do
     local action = b[3]
     local fn = type(action) == "function" and action or function() send(action, false) end
-    local ok, id = pcall(tempKey, b[1], b[2], fn)
+    local ok, id = pcall(tempKey, b[1], b[2], function()
+      if not ArjUI:atAccountMenu() then fn() end
+    end)
     if ok and id then table.insert(self.keys, id) end
   end
 end
