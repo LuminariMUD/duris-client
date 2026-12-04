@@ -6121,7 +6121,10 @@ function ArjUI:renderShip()
   if self.shipPaintTimer then killTimer(self.shipPaintTimer); self.timers[self.shipPaintTimer]=nil; self.shipPaintTimer=nil end
   self.shipDirty=false; self.shipPaintCount=(self.shipPaintCount or 0)+1
   local box = self.shipBox
-  box.shipScrollTop = box.shipScrollTop or math.max(0, box:getScroll() - getRowCount(box.name))
+  if not box.shipScroll then
+    local rows=getRowCount(box.name)
+    box.shipScroll={top=math.max(0,box:getScroll()-rows),rows=rows}
+  end
   box:clear()
   local s = self.state.ship or {}
   box:cecho("<dim_gray>── Ship ──\n")
@@ -6312,11 +6315,26 @@ function ArjUI:renderShip()
   -- clear() closes Mudlet's split scrollback. Wait for its geometry to settle;
   -- coalesce consecutive Info/Contacts events into one restoration.
   self:after(0, function()
-    if self.shipBox ~= box or box.shipScrollTop == nil then return end
-    local top = box.shipScrollTop
-    box.shipScrollTop = nil
-    local lines, rows = getLastLineNumber(box.name) + 1, getRowCount(box.name)
-    if self:panelIsVisible("character") and self.activeTab=="ship" and lines - top > rows then box:scrollTo(top + rows) end
+    if self.shipBox~=box or not box.shipScroll then return end
+    local saved=box.shipScroll
+    box.shipScroll=nil
+    local lines,rows=getLastLineNumber(box.name)+1,getRowCount(box.name)
+    if self:panelIsVisible("character") and self.activeTab=="ship" and lines-saved.top>rows then
+      local line=saved.top+rows
+      box:scrollTo(line)
+      if rows>saved.rows then
+        -- clear() closed the split. Qt may shrink the viewport one event later.
+        -- Ignore later paints and positions outside the viewport adjustment.
+        local paint=self.shipPaintCount
+        self:after(0,function()
+          if self.shipBox~=box or self.shipPaintCount~=paint or self.activeTab~="ship"
+              or not self:panelIsVisible("character") then return end
+          local settled=getRowCount(box.name)
+          local desiredCursor,cursor=saved.top+settled,box:getScroll()
+          if settled<rows and cursor>desiredCursor and cursor<=line then box:scrollTo(desiredCursor) end
+        end)
+      end
+    end
   end)
 end
 

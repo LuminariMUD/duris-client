@@ -1,6 +1,6 @@
 # One Mudlet package for duris.sbs and New Duris
 
-Assessment baseline: client 2.14.0, 2026-12-02. Implementation: client 2.17.1, 2026-12-04.
+Assessment baseline: client 2.14.0, 2026-12-02. Implementation: client 2.17.2, 2026-12-04.
 
 **Keep one package. Add one profile setting for the game, default it to automatic, and continue deciding protocol features from what the connection actually supplies.** Both servers send the 11 gameplay GMCP packages the client already consumes. The work that matters is choosing the right world's maps and links, recognizing when a character leaves play, adapting the spell panel, and preventing commands from using ambiguous targets or the wrong game's saved settings. New Duris can support a useful client entirely through client changes. Exact SBS damage accounting, scoped item actions and a continuous preparation timer would require more information from the Rust server.
 
@@ -17,8 +17,9 @@ stack in this order. Each branch targets the one above it.
 | [#64](https://github.com/LuminariMUD/duris-client/pull/64) | `branch/dual-game-character-session` | Roster and re-entry detection, once-per-entry commands, separate gameplay settings and private send windows |
 | [#66](https://github.com/LuminariMUD/duris-client/pull/66) | `branch/dual-game-panel-compatibility` | Spell reports and paging, target actions, clock and combat text, ships, scans and captured Rust wire replay |
 | [#69](https://github.com/LuminariMUD/duris-client/pull/69) | `branch/dual-game-qualification` | Live enemy-only prompts, minimum-version paging, stream withdrawal, cross-version and live qualification |
+| [#70](https://github.com/LuminariMUD/duris-client/pull/70) | `branch/dual-game-ship-scroll` | Preserve the visible ship-detail section on 5.0.1 and 5.1.2 |
 
-The final package on #69 includes all preceding changes. Run `ui game` or
+The final package on #70 contains all preceding changes. Run `ui game` or
 `ui debug` to inspect the selection. Production hostnames resolve in
 `auto` mode. Proxies and private copies use an explicit `sbs` or `newduris`
 override. The implementation uses the host and the player's choice for
@@ -124,7 +125,7 @@ The first shippable milestone is one package that selects the right world, prese
 
 ## Qualification record
 
-The package code under review is 2.17.1. The durable test inputs live in
+The live and minimum-version compatibility qualification covered 2.17.1. The sole runtime change in 2.17.2 is the ship-detail scroll restoration described below. The durable test inputs live in
 [the fixture directory](../../tests/mudlet/fixtures/README.md). The Rust
 records came from the native gateway and an isolated SpacetimeDB game at the
 revisions above. The room-refresh and affect-timer server harnesses passed.
@@ -139,10 +140,31 @@ GMCP bootstrap; supplementary edge cases are identified in the provenance.
 | Cross-world state | `worlds` uses actual wiki-button clicks, an unrecognized host and two different zone graphs with the same ID. `game-session` exercises entry, repeated status, invalidated room/ship/group actions, timers, gameplay files and private contacts. SBS versioned streams continue through `protocol-wire`. |
 | Runtime environments | The reference is the checksum-verified Mudlet 5.0.1 AppImage. The live workstation also ran 5.1.2. Its first-run settings tour can cover the map; the automated profile acknowledges that tour before testing native pointer actions. The minimum runtime was built from the upstream `Mudlet-4.19.1` tag (`f5516c367ab0`) in an isolated Qt 5 container and ran in its own portable profile. |
 
+**Final package verification (2.17.2).** The full reference suite at runtime
+commit `e340b1a` passed **39/39** in an isolated Linux desktop running the
+checksum-verified Mudlet 5.0.1 AppImage. That comprises 33 ordinary scenarios
+and six expected failure/isolation outcomes. The suite verified normal
+shutdown and cleanup for every case. The same package passed all 182 assertions
+from `connections`, `game-session`, `newduris-wire` and `protocol-wire` on
+4.19.1. The final 5.1.2 ship reading-position test passed all 110 assertions.
+The 9 lint, 11 controller and 15 release unit tests and the release-payload
+comparison passed. Final Luacheck 1.2.0 and Ruff 0.14.10 checks also passed. A final local-variable rename removed a shadowing warning; stripped Lua 5.1 bytecode was verified identical for all three scripts against the full-suite candidate. Final package SHA-256:
+`761a905b7b406776ffc69118b036dfc828fb9bb5f664c3719368af4b1ded26a8`.
+
+The retained workstation evidence is
+`~/.local/share/duris-client-dev/dual-game-qualification-20261204/`.
+It contains per-case assertions and manifests, the reference-suite verdict,
+reviewed screenshots, the minimum-version results, and redacted live checks.
+The live records identify the 2.17.1 archive tested on both games. All
+runtime changes after that archive are confined to the separately verified
+ship-detail repaint. The PR links above provide the independent hosted checks.
+
 For a future change, start with `worlds`, `game-session`, `newduris-wire` and
 `protocol-wire`, then run the full registered suite and inspect screenshots.
 The live-account credentials and captured live sessions are excluded from the
 repository. The [runtime log](mudlet-local-testing.md) records run identifiers.
+
+A separate ship-ledger check on Mudlet 5.1.2 exposed a pre-existing four-line jump when new contacts arrived. The native scrollback had 11 visible rows before repaint, temporarily reported 15 after clearing, then reopened at 11. The follow-up branch `branch/dual-game-ship-scroll` observes the reopened viewport before correcting its scroll position. The corrective scroll only applies to the same repaint and a cursor inside the range affected by the viewport change. The existing 110-assertion `connections` scenario passed on 4.19.1, 5.0.1 and 5.1.2. Both server dialects use the same ledger.
 
 The external item to recheck is SBS zone-map HTTPS delivery. On a connected
 SBS profile, use `mapper status`, `mapper reload` and `look` in an indoor

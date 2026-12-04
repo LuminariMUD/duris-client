@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.2 - 2026-12-04
+
+- Ship detail refreshes keep the visible section in place when Mudlet reopens a split scrollback pane after updating navigation data.
+
 ## 2.17.1 - 2026-12-04
 
 - The New Duris target bar also reads enemy-only combat prompts, including training dummy fights. Mapping a live connection to a different world keeps saved login commands from replaying. Player names that overlap a visible mob keyword no longer produce a guessed target. Spell auto-paging now sends a native Return on Mudlet 4.19.1. An active report keeps the automatic clock query from answering its pager.

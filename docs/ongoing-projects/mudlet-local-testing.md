@@ -1683,3 +1683,44 @@ Mudlet 5.1.2 passed all 33 `newduris-wire` assertions in
 Both live test profiles also entered their respective games using hostname
 detection over TLS. Final live and minimum-version evidence is tracked
 in the [dual-game plan](dual-game-compatibility.md).
+
+## 2026-12-04 live and minimum-version qualification
+
+Two isolated live Mudlet 5.1.2 profiles exercised each game over verified TLS.
+The final 2.17.1 archive was installed on both sockets. New Duris used its
+native catalog/non-caster and text gear paths; SBS supplied scoped owner
+items. Host selection, wiki-button destinations, walking, chat, time, training
+dummy combat, rent and re-entry passed. Both games withdrew room actions
+on their live off message and restored them with fresh packets. The
+characters were rented at their original inns and disconnected. The public
+SBS map API reset HTTPS from the test environment; New Duris returned a graph.
+No live login, credentials or player transcripts are included in the repository.
+
+A separate release-mode Mudlet 4.19.1 build from upstream tag
+`f5516c367ab0` / Qt 5.15.13 passed `protocol-wire` (15),
+`newduris-wire` (36) and `game-session` (21) in clean portable profiles.
+The captures show the New Duris catalog in SPELLS and the SBS protocol
+instruments. All three Errors collections were empty.
+
+The follow-up 2.17.2 ship viewport change passed the existing 110-assertion
+`connections` case. The first 5.0.1 and 5.1.2 confirmations were:
+`/tmp/duris-dual-scroll-final501/20261204T002457Z-4704dbfd-connections`
+and `/tmp/duris-dual-scroll-final512/20261204T002457Z-1f517682-connections`. The 5.1.2 result fixes the 22-to-26 scroll jump noted in the
+earlier GMCP adoption log. See the [implementation handoff](dual-game-compatibility.md)
+for the PR stack and the final verification record.
+
+The 2.17.2 full-suite candidate was `e340b1a`. A subsequent local-variable rename passed pinned Luacheck and Ruff and produced identical stripped Lua 5.1 bytecode in all three scripts. Its isolated Linux reference
+suite passed all 39 expectations (33 ordinary plus 6 intentional failures).
+Review covered the 33 final screenshots and the map, account roster, rendered
+spell catalog, SBS wire panels, ship scroll and Errors checkpoints. An early
+reference run had checked the delayed mapper widget before startup completed.
+The probe now waits for the actual widget within a bounded window. The
+final installed-code check still requires all three scripts and the expected
+profile and version.
+
+The exact final ship correction also passed `connections` on Mudlet 4.19.1,
+5.0.1 and 5.1.2 (110 assertions on each). On 4.19.1, `game-session` (21),
+`newduris-wire` (36) and `protocol-wire` (15) passed again on 2.17.2. Both
+live accounts were rented at their original inns and disconnected. The
+standalone evidence archive for the stack is
+`~/.local/share/duris-client-dev/dual-game-qualification-20261204/`.

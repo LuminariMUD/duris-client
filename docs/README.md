@@ -2,6 +2,8 @@
 
 ## Duris client documentation
 
+[Dual-game compatibility](ongoing-projects/dual-game-compatibility.md) describes how the Mudlet client selects duris.sbs or New Duris, what each server supplies, and the live and offline qualification of the implementation stack.
+
 Protocol investigation: [Protocol interfaces and low-cost telemetry](ongoing-projects/protocol-interface-investigation.md)
 maps the remaining text captures to existing server GMCP, identifies client-only
 improvements, and prioritizes server additions with event-loop cost constraints
