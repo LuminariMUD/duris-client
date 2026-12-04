@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.18.0 - 2026-12-04
+
+- Change the GAME OUTPUT text size with the new A▼ / A▲ buttons next to Reset layout, or with `ui font <size>`, `ui font +`, `ui font -` and `ui font reset`. Sizes run from 7 to 24 (default 10) and the choice is saved. The other panels keep their text size.
+- With `ui set timestamps on`, GAME OUTPUT now wraps before the right edge. The time column used to push the last 13 characters of each full row out of view.
+
 ## 2.17.2 - 2026-12-04
 
 - Ship detail refreshes keep the visible section in place when Mudlet reopens a split scrollback pane after updating navigation data.

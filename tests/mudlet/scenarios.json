@@ -40,7 +40,8 @@
     "lifecycle": "Hide/show state, uninstall resource cleanup, canceled timers and reinstall",
     "connections": "Actual server ship fields, nested ship info, empty updates, door keys, combat end and logout/reconnect",
     "server-wire": "Server serializer output and spell preparation over loopback Telnet, custom prompts and disconnect",
-    "layout": "Adjustable dashboard gestures, controls, recovery, saved layout and unchanged game data"
+    "layout": "Adjustable dashboard gestures, controls, recovery, saved layout and unchanged game data",
+    "font": "GAME OUTPUT text size: header buttons with real clicks, re-wrap, ui font, limits, failed save, reload and corrupt settings"
   },
   "negative": [
     "assertion-error",

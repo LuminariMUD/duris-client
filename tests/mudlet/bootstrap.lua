@@ -40,6 +40,17 @@ function T.lines(name)
   return table.concat(getLines(name or "main", 0, getLastLineNumber(name or "main")+1) or {}, "\n")
 end
 
+-- Where a console really wraps: the longest row of one unbroken line.
+-- getColumnCount() is the widget's width in characters, not the wrap width.
+function T.wrapWidth(name)
+  local first, width = math.max(0, getLastLineNumber(name) - 1), 0
+  echo(name, string.rep("W", 400) .. "\n")
+  for _, row in ipairs(getLines(name, first, getLastLineNumber(name) + 1) or {}) do
+    if row:match("^W+$") then width = math.max(width, #row) end
+  end
+  return width
+end
+
 function T.collect()
   tempTimer(.7, function()
     local buffer = T.lines("main")

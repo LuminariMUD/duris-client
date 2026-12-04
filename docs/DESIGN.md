@@ -87,10 +87,11 @@ short window, docked ROOM and PLAYERS give up height before docked VITALS and
 CHAT overlap their consoles.
 
 The fixed Panels and Reset layout controls sit just above the root inside the
-existing header margin. The music strip mirrors them at the right edge: three
+existing header margin, followed by two 28px text-size buttons (A▼, A▲) for
+GAME OUTPUT. The music strip mirrors them at the right edge: three
 24px buttons (previous, play/pause, next) and a 70–170px title label in the
 same header style. The title is gold while playing and shrinks before the
-strip collides with the layout buttons; a window too narrow for the shortest
+strip collides with the text-size buttons; a window too narrow for the shortest
 title hides the strip. They remain outside maximized frames. Footer credits
 stay below the right column; native command input stays available. Auxiliary
 frames support hide/minimize, every dashboard frame supports maximize/restore
@@ -250,7 +251,8 @@ row waits until a later one follows, as it may still be receiving text. A
 0.25 s timer also mirrors completed rows when no server line or command
 follows them (a timer's echo, a disconnect notice).
 `ui set timestamps on` shows Mudlet's per-line time column, which the main
-window's clock button cannot reach. Mudlet's
+window's clock button cannot reach. The column takes 13 characters inside the
+console, so GAME OUTPUT wraps that much earlier while it is shown. Mudlet's
 search box and F3 search only the covered main window, so GAME OUTPUT has its
 own box at the right of the room-name row: Enter or ▲ (Shift+F3) finds the next
 older match, ▼ (F3) the next newer one. The match is highlighted in gold,
@@ -312,8 +314,9 @@ so a later group update cannot restore a previous combatant.
 
 ### Typography and density
 
-The main MiniConsole is configured with `fontSize = 10`; list/chat consoles
-use 9 and affect consoles use 8. Label styles commonly use 9–12 px, with
+The main MiniConsole defaults to `fontSize = 10` and the player can set it
+from 7 to 24 (A▼ / A▲ or `ui font`); it re-wraps at its new character width.
+List/chat consoles use 9 and affect consoles use 8, sized to their panels. Label styles commonly use 9–12 px, with
 smaller tab labels. MiniConsole font sizes and Qt stylesheet pixel sizes are
 separate settings. The wilderness map explicitly requests Consolas; available
 fonts and substitution depend on the platform.
@@ -351,6 +354,7 @@ real Mudlet when changing fonts or measurements.
 | Map + / − | Changes zone room size or wilderness text zoom according to the current mode. |
 | `ui off` / `ui on` | Hides/shows the existing interface while retaining its state and widgets. |
 | `ui find <text>` | Lists recent GAME OUTPUT lines containing the text; click one to scroll there. |
+| A▼ / A▲, `ui font` | Step the GAME OUTPUT text size by one, or set it with `ui font <7-24>\|+\|-\|reset`. The size is saved; Reset layout does not change it. |
 | `ui debug` | Prints a copyable diagnostic report: versions, connection, server features, GMCP arrival ages, owned resources and artwork. |
 | `ui sound` | Shows and changes sound alerts. The master switch is off by default. Low HP/moves sounds fire once below the threshold and re-arm after recovery or a new session; disabled/cooldown-blocked requests remain armed. Each sound has a cooldown. |
 | Music strip | ◀◀ / ▶ (❚❚ while playing) / ▶▶ step through the playlist. The title opens a menu: stop, shuffle, volume ±10, open the profile's `arjui_music` folder, rescan, then the tracks. Shuffle starts on, and a first play starts on a random track. Nothing plays until the player presses play. |
@@ -523,7 +527,7 @@ or use `look` to obtain fresh room data and retry.
 | Storage | Contents and lifetime |
 | --- | --- |
 | `arjui_layout_v2.json` | Dashboard modes, normal rectangles, locks, hidden/minimized flags and ROOM selection. Maximize is transient. |
-| `arjui_settings.json` | Display/input toggles (`compactHeader` and `chatGag` default off, the others on), sound alert preferences, and music volume, shuffle, strip visibility and last track |
+| `arjui_settings.json` | Display/input toggles (`compactHeader` and `chatGag` default off, the others on), GAME OUTPUT text size, sound alert preferences, and music volume, shuffle, strip visibility and last track |
 | `arjui_music/` | The player's own music files, read on startup and `ui music rescan`; package updates never touch them |
 | `arjui_custom_commands.json` | Custom context-menu actions |
 | `arjauto.json` | Automation toggles, variables, rescue list, bidscores, and login commands |

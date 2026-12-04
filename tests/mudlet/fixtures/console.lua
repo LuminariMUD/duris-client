@@ -108,10 +108,13 @@ T.steps({
   T.check(a and b and c and a<b and b<c,"Mudlet's log records server lines and commands in order")
  end},
  {name="timestamps",wait=.3,run=function()
+  local plain=T.wrapWidth("ArjUI_Console")
   expandAlias("ui set timestamps on")
   T.check(ArjUI.settings.timestamps==true,"timestamps toggle turns on")
+  T.check(T.wrapWidth("ArjUI_Console")==plain-13,"rows wrap 13 characters earlier, leaving room for the time column")
   expandAlias("ui set timestamps off")
   T.check(ArjUI.settings.timestamps==false,"timestamps toggle turns off")
+  T.check(T.wrapWidth("ArjUI_Console")==plain,"rows use the full width again")
  end},
  {name="alias-order",wait=.4,run=function()
   expandAlias("ui set")
