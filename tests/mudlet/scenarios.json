@@ -7,6 +7,7 @@
   ],
   "scale2_geometry": "2732x1536",
   "offline": {
+    "worlds": "World detection, profile override, wiki links and delayed cross-world map downloads",
     "protocol": "Versioned time/session/combat/items, lossless scopes, staged/nested lists, chat links and actual link activation",
     "protocol-wire": "Production versioned contract fixtures through real Telnet/GMCP negotiation, scopes, damage and GEAR views",
     "ship-table": "Captain's Table visual modes, arc inspection, copy/reference actions, coalesced rendering, widget reuse and hidden/covered lifecycle",

@@ -488,8 +488,7 @@ records the later contract fixes; the
 
 ### Map behavior
 
-Zone layouts come from `https://duris.sbs/api/wiki/zones/{zoneId}/map-data`
-and are cached in memory. The mapper builds a local room view around the
+The selected game's HTTPS origin supplies `/api/wiki/zones/{zoneId}/map-data` and both wiki links. The profile's `ui game` preference defaults to hostname detection. An unresolved host keeps local room and wilderness data available. Switching worlds clears the graph cache and retires outstanding downloads. A `ui game` change on an open connection keeps the character session and reloads the current zone from the selected origin. The mapper builds a local room view around the
 current position. Bronze rooms/passages, a coral player marker, door colors,
 and up/down indicators distinguish navigation features. Room hover labels
 show identifying information within the map's bounds; decorative markers

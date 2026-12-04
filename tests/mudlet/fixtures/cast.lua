@@ -3,7 +3,6 @@ local T=DurisTest
 -- lines (Duris src/net/sparser.c). Expiry delays are shortened for the test.
 ArjUI.initialDataRequested=true
 ArjUI.CAST_RESULT_SECONDS=.4
-ArjUI.CAST_IDLE_SECONDS=.6
 T.emit("Char.Status",{name="VisualTester",level=25,class="Conjurer",race="Human"})
 T.emit("Char.Vitals",{hp=900,maxHp=1000,mana=0,maxMana=0,move=120,maxMove=120,usesMana=false})
 local function prep() return ArjUI.prepLabel.message or "" end
@@ -34,6 +33,7 @@ T.steps({
   T.check(prep():find("ABORTED",1,true) and tip()=="Cast of mind blast aborted.","abort shown: "..tip())
  end},
  {name="unresolved-cast-expires",wait=1,run=function()
+  ArjUI.CAST_IDLE_SECONDS=.6
   feedTriggers("With the absence of sound, you begin using your hands to channel the weave...\n")
   T.check(prep():find("CASTING",1,true),"silent cast without a known spell: "..prep())
  end,verify=function()

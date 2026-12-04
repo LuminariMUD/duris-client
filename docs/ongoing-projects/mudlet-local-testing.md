@@ -1660,3 +1660,14 @@ on both builds. The [Windows run](https://github.com/LuminariMUD/duris-client/ac
 contains each clipboard result and the reviewed screenshots.
 
 [Issue #60](https://github.com/LuminariMUD/duris-client/issues/60) remains open for the same checks on Linux and Windows when Mudlet ships the fix in a stable release.
+
+## 2026-12-04 dual-game map selection
+
+Mudlet 5.0.1 / Qt 6.11.1 passed the offline `worlds` and `maps` scenarios.
+The map, both native wiki-button clicks and switched origin were checked in
+`/tmp/duris-dual-world-proofs/20261203T224124Z-a10f9b3c-worlds`.
+Visual review covered the two map checkpoints and the Errors view.
+Existing map behavior passed in
+`/tmp/duris-dual-map-proofs/20261203T224124Z-5665f2ca-maps`.
+Authenticated live checks and the 4.19.1 qualification are tracked in the
+[dual-game plan](dual-game-compatibility.md).
