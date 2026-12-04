@@ -425,10 +425,7 @@ def run_desktop(run, args):
     # Leave room for window-manager decorations; otherwise import silently
     # clips an ultrawide window to the smaller virtual screen.
     display_size = f"{max(screen_width, width + 100)}x{max(screen_height, height + 100)}x24"
-    # Give concurrent controllers distinct starting displays. They can race on
-    # :99 before Xvfb has created its lock. Keep automatic collision handling.
-    display = str(100 + os.getpid() % 30000)
-    proc = subprocess.Popen(["xvfb-run", "--server-num=" + display, "--auto-servernum", "--error-file=" + str(run / "xvfb.log"),
+    proc = subprocess.Popen(["xvfb-run", "--auto-servernum", "--error-file=" + str(run / "xvfb.log"),
         "--server-args=-screen 0 " + display_size + " -dpi 96 -nolisten tcp", sys.executable,
         __file__, "_session", "--run-dir", str(run)], env=env, start_new_session=True)
     write_json(run / "owner.json", {"pid": proc.pid, "start": Path(f"/proc/{proc.pid}/stat").read_text().split()[21]})
