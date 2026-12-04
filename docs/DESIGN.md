@@ -254,7 +254,9 @@ window's clock button cannot reach. Mudlet's
 search box and F3 search only the covered main window, so GAME OUTPUT has its
 own box at the right of the room-name row: Enter or ▲ (Shift+F3) finds the next
 older match, ▼ (F3) the next newer one. The match is highlighted in gold,
-restored when the search moves on, and scrolled into the split view. When
+restored when the search moves on, and scrolled into the split view. Ctrl+End
+(including keypad End) or Ctrl+keypad Enter closes that split and follows new
+output. Hiding the UI releases these keys along with F3. When
 GAME OUTPUT trims its oldest lines, the search position, the highlight and
 earlier `ui find` links are rebased. Mudlet's
 optional F3 shortcut would take the key first, so `f3SearchEnabled` is paused

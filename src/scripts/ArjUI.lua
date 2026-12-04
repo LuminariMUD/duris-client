@@ -43,7 +43,7 @@ function ArjUI:kill()
   end
   for _, id in ipairs(self.portAliases or {}) do killAlias(id) end
   self.portAliases = {}
-  self:bindSearchKeys(false)
+  self:bindOutputKeys(false)
   for _, handler in ipairs(self.eventHandlers) do
     killAnonymousEventHandler(handler)
   end
@@ -158,7 +158,7 @@ function ArjUI:setVisible(visible)
   if visible then
     -- Text read in the main window while the UI was hidden stays there.
     self:resetMainMirror()
-    self:bindSearchKeys(true)
+    self:bindOutputKeys(true)
     self.bg:show()
     self.main:show()
     self:layout()
@@ -167,7 +167,7 @@ function ArjUI:setVisible(visible)
     self.main:hide()
     self.bg:hide()
     -- The main window is readable again, so Mudlet's own F3 search returns.
-    self:bindSearchKeys(false)
+    self:bindOutputKeys(false)
     if self.currentMenu then self.currentMenu:hide() end
     for _, chat in pairs(self.privateChats) do
       if chat.window then chat.window:hide() end
@@ -1785,12 +1785,12 @@ function ArjUI:init()
     self["search" .. spec[1]] = button
   end
   self.outputSearch = {}
-  self:bindSearchKeys(true)
 
   self.console = makeConsole(self.centerCol, "ArjUI_Console", "0.5%", 40, "99%", "100%-42px", 10, {0, 0, 0})
   -- Mini-consoles start without the main window's scrollbar. Scrolling up
   -- still opens Mudlet's split view, with live output in the lower pane.
   self.console:enableScrollBar()
+  self:bindOutputKeys(true)
   -- Echoed commands and script output written to the hidden main window are
   -- mirrored from here on; earlier main-window lines stay where they are.
   self:resetMainMirror()
@@ -2882,7 +2882,7 @@ function ArjUI:debugReportLines()
     countOf(self.eventHandlers), timers, countOf(self.runtimeTriggers) + countOf(self.portTriggers)
       + countOf(self.captureTriggerIds) + countOf(self.captureTriggers) + (self.routeAllTriggerId and 1 or 0),
     countOf(self.portAliases) + (self.uiOnAlias and 1 or 0) + (self.uiOffAlias and 1 or 0) + (self.debugAlias and 1 or 0),
-    countOf(self.portKeys) + countOf(self.searchKeys))
+    countOf(self.portKeys) + countOf(self.outputKeys))
   if ArjMapper then
     add("ArjMapper: %s, %d handlers", ArjMapper.state and (ArjMapper.state.enabled and "on" or "off") or "not started",
       countOf(ArjMapper.handlers))
@@ -6133,6 +6133,7 @@ function ArjUI:showHelp()
   self:note("<white>ui layout<dim_gray>             panel controls and reset; right-click a panel title for actions")
   self:note("<white>ui set<dim_gray>                list toggles; <white>ui set <name> on|off<dim_gray> changes one")
   self:note("<white>ui set compactHeader on|off<dim_gray>  quiet gradient (on) or Stormwatch scenery (off)")
+  self:note("<white>Ctrl+End / Ctrl+keypad Enter<dim_gray>  return GAME OUTPUT to live text and keep scrollback")
   self:note("<white>ui find <text><dim_gray>       list recent GAME OUTPUT lines containing text; click one to scroll there")
   self:note("<white>SHIP: Bridge / Details<dim_gray>  local views; Copy exports Details. Look ship / Look crew / Contacts request reference text.")
   self:note("<white>mapper<dim_gray>                mapper help")
@@ -6931,9 +6932,11 @@ local function chars(text) return utf8 and utf8.len(text) or #text end
 -- F3 / Shift+F3 step through GAME OUTPUT matches, as in Mudlet's main window.
 -- Mudlet's optional F3 shortcut would take the key first, so it is paused
 -- while the UI covers the main window and restored when hidden or removed.
-function ArjUI:bindSearchKeys(on)
-  for _, id in ipairs(self.searchKeys or {}) do pcall(killKey, id) end
-  self.searchKeys = {}
+function ArjUI:bindOutputKeys(on)
+  -- A script reload can inherit the F3 bindings from an older package.
+  for _, id in ipairs(self.outputKeys or self.searchKeys or {}) do pcall(killKey, id) end
+  self.searchKeys = nil
+  self.outputKeys = {}
   -- The pause is saved with the UI settings: Mudlet saves its own profile
   -- settings on exit, often without this script's teardown having run.
   if not on then
@@ -6942,13 +6945,18 @@ function ArjUI:bindSearchKeys(on)
   end
   local ok, f3 = pcall(getConfig, "f3SearchEnabled")
   if ok and f3 == true and pcall(setConfig, "f3SearchEnabled", false) then self.f3Paused = true; self:saveSettings() end
-  local shift = mudlet and mudlet.keymodifier and mudlet.keymodifier.Shift or 0x02000000
-  local f3key = mudlet and mudlet.key and mudlet.key.F3 or 0x01000032
-  local none = mudlet and mudlet.keymodifier and mudlet.keymodifier.None or 0
-  for _, spec in ipairs({{none, "newer"}, {shift, "older"}}) do
-    local ok2, id = pcall(tempKey, spec[1], f3key, function() ArjUI:searchOutput(spec[2]) end)
-    if ok2 and id then table.insert(self.searchKeys, id) end
+  local keys, mods = mudlet.key, mudlet.keymodifier
+  local function bind(modifiers, key, callback)
+    local bound, id = pcall(tempKey, modifiers, key, callback)
+    if bound and id then table.insert(self.outputKeys, id) end
   end
+  bind(mods.None, keys.F3, function() self:searchOutput("newer") end)
+  bind(mods.Shift, keys.F3, function() self:searchOutput("older") end)
+  -- Main Ctrl+Return clears Mudlet's main console before package keys run.
+  local function live() scrollTo(self.console.name) end
+  bind(mods.Control, keys.End, live)
+  bind(mods.Control + mods.Keypad, keys.End, live)
+  bind(mods.Control + mods.Keypad, keys.Enter, live)
 end
 
 -- Put back the colors under the previous match's highlight.
