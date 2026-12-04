@@ -1611,6 +1611,8 @@ function ArjUI:gameCommand(mode)
       -- The socket and its character are unchanged: keep the session, retire
       -- what the other world's settings started and reload the map source.
       self:changeWorld()
+      -- Room rows, the spell hint and the damage label differ by game.
+      self:renderAll(); self:renderActiveTab(); self:renderDamage()
       if ArjMapper then ArjMapper:reloadZone() end
     end
   end

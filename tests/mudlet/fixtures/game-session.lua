@@ -63,7 +63,10 @@ T.steps({
     T.emit("Room.Info",{num=90010,npcs={{name="wolf",keyword="wolf"}},players={{name="Axe"}}})
     feedTriggers("GMCP data streaming disabled.\n")
     T.check(#ArjUI.state.npcs==0 and #ArjUI.state.players==0,"in-game GMCP toggle invalidates room targets")
+    T.emit("Room.Info",{num=90010,npcs={{name="a red shape",keyword=""}}})
+    T.check(T.lines(ArjUI.mobsBox.name):find("a red shape",1,true),"New Duris lists a masked NPC")
     expandAlias("ui game sbs")
+    T.check(not T.lines(ArjUI.mobsBox.name):find("a red shape",1,true),"a world change redraws room rows under the selected game")
     T.check(ArjAuto.loginCommands[1]=="sbs-entry" and ArjUI.customCommands.players[1].text=="SBS","legacy SBS settings restored")
     T.check(ArjUI.playerName=="Birch" and ArjUI.initialDataRequested and count("sbs-entry")==0,
       "a world change keeps the entered character and replays no login commands")
