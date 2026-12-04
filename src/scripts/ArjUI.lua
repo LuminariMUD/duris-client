@@ -934,7 +934,7 @@ function ArjUI:resetCharacterState()
     timeOfDay = nil,  -- unknown until structured time or a legacy reply arrives
   }
 
-  self.initialDataRequested = false
+  self.initialDataRequested,self.entryResumed = false,nil
   self.spellCapture, self.prepTimer = nil, nil
   self.state.spellView = "interface"
 
@@ -2121,7 +2121,10 @@ function ArjUI:init()
   self.damageLabel:setOnLeave(function() self.damageLabel:setCursor("Arrow") end)
   self.debuffsBox = makeConsole(self.targetWrap, "ArjUI_DebuffsBox", "3%", 52, "94%", "100%-52px", 8)
 
+  -- A reinstall keeps the connection and its entered character.
+  local entered=self.initialDataRequested
   self:resetCharacterState()
+  self.entryResumed=entered
   self:setupPanelControls()
   self:setupMusicPlayer()
   self:loadLayout()
@@ -3311,9 +3314,10 @@ function ArjUI:onLoginDetected()
   if self:atAccountMenu() then return end
   if self.initialDataRequested then return end
   self.initialDataRequested = true
-  if self.game and ArjAuto then
+  if self.game and ArjAuto and not self.entryResumed then
     for _,cmd in ipairs(ArjAuto.loginCommands or {}) do send(cmd,false) end
   end
+  self.entryResumed=nil
   -- Render after short delay to allow any pending GMCP data to arrive
   self:after(0.5, function()
     if ArjUI then ArjUI:renderAll() end
