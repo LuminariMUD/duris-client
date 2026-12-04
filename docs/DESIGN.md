@@ -423,7 +423,8 @@ state and pending actions.
 to room/map events. `ArjAuto` owns its aliases, triggers, keys, and timers;
 it reads ArjUI state to decide when an enabled behavior may act. ArjUI also
 hands scan summaries to automation and resets its pending actions on session
-changes. ArjAuto's saved login commands use its own game-text triggers.
+changes. Saved login commands run once when ArjUI detects a character entry;
+reinstalling the package on a live entry does not repeat them.
 Loot splits associate dice with the local character and the outstanding sides
 and roll index, ignoring unrelated, duplicate and invalid results. Up to 100
 tickets use one die; larger splits (up to 500 tickets) combine two 100-sided
