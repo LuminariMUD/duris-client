@@ -10,7 +10,11 @@
 
 ## 2.15.0 - 2026-12-04
 
-- The mapper and wiki buttons follow the connected Duris game. Use `ui game sbs` or `ui game newduris` for a proxy or local server and `ui game auto` for hostname detection.
+- The mapper and wiki buttons follow the connected Duris game. Use `ui game sbs` or `ui game newduris` for a proxy, a local server or another hostname, and `ui game auto` for hostname detection. Maps and wiki links stay idle on an unrecognized host until one is selected; the client says so on connecting. Selecting a game on an open connection keeps the character's panels.
+
+## 2.14.1 - 2026-12-04
+
+- Press Ctrl+End to close the GAME OUTPUT split and follow new lines. Ctrl+keypad End and Ctrl+keypad Enter also work. Scrollback and draft commands are preserved.
 
 ## 2.14.0 - 2026-11-22
 

@@ -52,12 +52,21 @@ T.steps({
     T.check(count("rust-entry")==2,"protocol resync is not a login")
     roster(); selectCharacter("Birch")
     T.check(ArjUI.playerName=="Birch" and count("rust-entry")==3,"different character entry")
+    -- Game data is off at entry: commands follow the selection before any identity.
+    roster()
+    for _,command in ipairs({"Cedar","look","toggle gmcp"}) do raiseEvent("sysDataSendRequest",command) end
+    room(90010); status("Cedar")
+    T.check(ArjUI.playerName=="Cedar" and not ArjUI:atAccountMenu() and ArjMapper.state.currentRoom==90010
+      and count("rust-entry")==4,"identity resumed after gameplay commands confirms the entry")
+    roster(); selectCharacter("Birch")
     room(90010)
     T.emit("Room.Info",{num=90010,npcs={{name="wolf",keyword="wolf"}},players={{name="Axe"}}})
     feedTriggers("GMCP data streaming disabled.\n")
     T.check(#ArjUI.state.npcs==0 and #ArjUI.state.players==0,"in-game GMCP toggle invalidates room targets")
     expandAlias("ui game sbs")
     T.check(ArjAuto.loginCommands[1]=="sbs-entry" and ArjUI.customCommands.players[1].text=="SBS","legacy SBS settings restored")
+    T.check(ArjUI.playerName=="Birch" and ArjUI.initialDataRequested and count("sbs-entry")==0,
+      "a world change keeps the entered character and replays no login commands")
   end,wait=1.3,verify=function()
     T.check(count("stale-action")==0,"delayed and repeating sends canceled")
   end},

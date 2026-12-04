@@ -254,7 +254,9 @@ window's clock button cannot reach. Mudlet's
 search box and F3 search only the covered main window, so GAME OUTPUT has its
 own box at the right of the room-name row: Enter or ▲ (Shift+F3) finds the next
 older match, ▼ (F3) the next newer one. The match is highlighted in gold,
-restored when the search moves on, and scrolled into the split view. When
+restored when the search moves on, and scrolled into the split view. Ctrl+End
+(including keypad End) or Ctrl+keypad Enter closes that split and follows new
+output. Hiding the UI releases these keys along with F3. When
 GAME OUTPUT trims its oldest lines, the search position, the highlight and
 earlier `ui find` links are rebased. Mudlet's
 optional F3 shortcut would take the key first, so `f3SearchEnabled` is paused
@@ -488,7 +490,7 @@ On New Duris the spell catalog ends at the prompt. A typed preparation command e
 
 ### Map behavior
 
-The selected game's HTTPS origin supplies `/api/wiki/zones/{zoneId}/map-data` and both wiki links. The profile's `ui game` preference defaults to hostname detection. An unresolved host keeps local room and wilderness data available. Switching worlds clears the graph cache and retires outstanding downloads. The mapper builds a local room view around the
+The selected game's HTTPS origin supplies `/api/wiki/zones/{zoneId}/map-data` and both wiki links. The profile's `ui game` preference defaults to hostname detection. An unresolved host keeps local room and wilderness data available. Switching worlds clears the graph cache and retires outstanding downloads. A `ui game` change on an open connection keeps the character session and reloads the current zone from the selected origin. The mapper builds a local room view around the
 current position. Bronze rooms/passages, a coral player marker, door colors,
 and up/down indicators distinguish navigation features. Room hover labels
 show identifying information within the map's bounds; decorative markers
@@ -532,7 +534,7 @@ previous document. Loads can recover a backup left by an interrupted
 replacement. Chat/contact history stays in memory and remains
 available across a connection reset within the loaded UI. UI teardown/profile
 restart clears it. Saved settings are separate from live character state.
-The SBS automation and custom command files keep their established names. New Duris uses the `_newduris.json` suffix in the same profile. A world switch retires private conversations, pending commands and target menus. New Duris roster recognition suspends character state until the selected character's identity arrives. Settings load before background and geometry construction. A profile without
+The SBS automation and custom command files keep their established names. New Duris uses the `_newduris.json` suffix in the same profile. A world switch retires private conversations, pending commands and target menus. New Duris roster recognition suspends character state until the player has answered the roster and a character's identity arrives. Settings load before background and geometry construction. A profile without
 `compactHeader` selects Stormwatch; quiet mode persists across reinstall and
 profile restart.
 

@@ -12,6 +12,26 @@ local function lineIndex(text,needle)
   i=i+1
  end
 end
+local output="ArjUI_Console"
+local previousKey, draft, sends
+local function checkLiveKey()
+ T.check(getScroll(output)==getLastLineNumber(output),previousKey.." closed the split")
+ T.check(getClipboardText()==draft,previousKey.." preserved the command-line draft")
+ T.check(#T.commands==sends and T.nativeSends==0,previousKey.." sent no command")
+end
+local function liveKey(key)
+ return {name="live-"..key,run=function()
+  if previousKey then checkLiveKey() end
+  previousKey,draft,sends=key,"draft "..key,#T.commands
+  scrollTo(output,20)
+ end,verify=function()
+  T.check(getScroll(output)<getLastLineNumber(output),"GAME OUTPUT is split before "..key)
+  clearCmdLine(); printCmdLine(draft)
+ end,actions=function()
+  -- Copy the draft before the controller replaces it with its resume command.
+  return {{type="key",key=key},{type="key",key="ctrl+a"},{type="key",key="ctrl+c"}}
+ end}
+end
 T.steps({
  {name="center-width",run=function()
   -- The root reaches the frame rail; only the center column takes the extra width.
@@ -115,6 +135,35 @@ T.steps({
   local top=getScroll("ArjUI_Console")
   T.check(top<60,"a listed match scrolls GAME OUTPUT back to it")
  end},
+ {name="live-toggle",run=function()
+  for _=1,2 do
+   expandAlias("ui off"); T.check(#ArjUI.outputKeys==0,"ui off releases GAME OUTPUT keys")
+   expandAlias("ui on"); T.check(#ArjUI.outputKeys==5,"ui on restores one set of GAME OUTPUT keys")
+  end
+  expandAlias("ui off")
+ end,verify=function() clearCmdLine(); printCmdLine("hidden draft") end,actions=function()
+  return {{type="key",key="Home"},{type="key",key="ctrl+End"},{type="key",key="x"},
+   {type="key",key="ctrl+a"},{type="key",key="ctrl+c"}}
+ end},
+ {name="live-hidden",run=function()
+  T.check(getClipboardText()=="hidden draftx","Ctrl+End moves the input cursor to the end with ui off")
+  expandAlias("ui on")
+  T.nativeSends=0
+  T.sendObserver=registerAnonymousEventHandler("sysDataSendRequest",function() T.nativeSends=T.nativeSends+1 end)
+ end},
+ liveKey("ctrl+End"),
+ liveKey("ctrl+KP_End"),
+ liveKey("ctrl+KP_Enter"),
+ {name="live-follow",run=function()
+  checkLiveKey()
+  killAnonymousEventHandler(T.sendObserver)
+  feedTriggers("CONSOLE-FOLLOW-LIVE\n")
+ end,verify=function()
+  local text=T.lines(output)
+  T.check(text:find("CONSOLE-FILL-001",1,true),"old scrollback is still available")
+  T.check(text:find("CONSOLE-FOLLOW-LIVE",1,true) and getScroll(output)==getLastLineNumber(output),
+   "new output arrives and stays in view")
+ end},
  {name="find-missing",wait=.4,run=function()
   scrollTo("ArjUI_Console")
   expandAlias("ui find no-such-console-text")
@@ -198,13 +247,13 @@ T.steps({
   ArjUI:searchOutput("newer")
   T.check(ArjUI.outputSearch.row==first,"newer steps back down")
   -- Mudlet's own F3 shortcut is paused only while the UI covers the main window.
-  setConfig("f3SearchEnabled",true); ArjUI:bindSearchKeys(true)
+  setConfig("f3SearchEnabled",true); ArjUI:bindOutputKeys(true)
   T.check(getConfig("f3SearchEnabled")==false,"Mudlet's F3 search pauses while the UI is shown")
   ArjUI:setVisible(false)
   T.check(getConfig("f3SearchEnabled")==true,"hiding the UI restores Mudlet's F3 search")
   ArjUI:setVisible(true)
   T.check(getConfig("f3SearchEnabled")==false,"showing the UI pauses it again")
-  ArjUI:bindSearchKeys(false); setConfig("f3SearchEnabled",false); ArjUI:bindSearchKeys(true)
+  ArjUI:bindOutputKeys(false); setConfig("f3SearchEnabled",false); ArjUI:bindOutputKeys(true)
   ArjUI:searchOutput("older","")
  end},
  {name="search-typed",wait=.4,run=function() scrollTo("ArjUI_Console"); clearCmdLine("ArjUI_OutputSearch") end,actions=function()
@@ -232,7 +281,7 @@ T.steps({
   local text=T.lines("ArjUI_Console")
   killKey(T.fkeyProbeId)
   ArjUI.searchOutput=T.searchOriginal
-  T.check(#ArjUI.searchKeys==2,"F3 and Shift+F3 are bound")
+  T.check(#ArjUI.outputKeys==5,"search and return-to-live keys are bound")
   if T.fkeyProbe==0 then
    T.check(#T.searchKeyLog==0,"no search key arrived where the F7 probe did not")
    T.skip("Shift+F3/F3 search keys: this Mudlet/Qt build does not deliver function keys to key bindings (F7 probe)")
@@ -263,10 +312,10 @@ T.steps({
  end},
  {name="f3-restart",run=function()
   -- Mudlet saves its settings on exit without running the UI's teardown.
-  setConfig("f3SearchEnabled",true); ArjUI:bindSearchKeys(true)
+  setConfig("f3SearchEnabled",true); ArjUI:bindOutputKeys(true)
   T.check(getConfig("f3SearchEnabled")==false,"F3 is paused while the UI is shown")
   ArjUI.f3Paused,ArjUI.f3Restore=nil,nil -- nothing in memory survives a restart
-  ArjUI:loadSettings(); ArjUI:bindSearchKeys(true)
+  ArjUI:loadSettings(); ArjUI:bindOutputKeys(true)
   ArjUI:setVisible(false)
   T.check(getConfig("f3SearchEnabled")==true,"a pause saved in an earlier session is still restored")
   ArjUI:setVisible(true); ArjUI:setVisible(false)
