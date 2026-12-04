@@ -8,6 +8,7 @@ local function count(cmd)
   for _,v in ipairs(T.commands) do if v.command==cmd then n=n+1 end end
   return n
 end
+local function entries() return count("rust-entry")+count("sbs-entry") end
 local function roster()
   feedTriggers("Account: testaccount\nBeta ends on 2027-01-01 (UTC).\n\nCharacters:\n")
 end
@@ -72,5 +73,18 @@ T.steps({
       "a world change keeps the entered character and replays no login commands")
   end,wait=1.3,verify=function()
     T.check(count("stale-action")==0,"delayed and repeating sends canceled")
+  end},
+  {name="uninstall",run=function()
+    uninstallPackage("Arjinius Client")
+  end,wait=.3,verify=function()
+    assert(installPackage(T.run.."/duris-client.mpackage"))
+  end},
+  {name="reinstall",run=function() end,wait=.8,verify=function()
+    local before=entries()
+    status("Birch")
+    T.check(ArjUI.initialDataRequested and entries()==before,"an upgrade on a live entry replays no login commands")
+    raiseEvent("sysConnectionEvent")
+    status("Birch")
+    T.check(entries()==before+1,"the next connection runs them once")
   end},
 })
