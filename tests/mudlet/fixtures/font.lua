@@ -21,19 +21,19 @@ T.steps({
    "smaller then larger follow Reset layout, 4px apart")
   T.check(larger:get_x()+larger:get_width()-ArjUI.panelsButton:get_x()==ArjUI.HEADER_CONTROLS,"HEADER_CONTROLS is the strip's real width")
   T.check(ArjUI.musicFits and ArjUI.musicPrev:get_x()>=larger:get_x()+larger:get_width()+12,"the music strip stays clear of them")
-  columns[10]=getColumnCount(output)
+  columns[10]=T.wrapWidth(output)
   feedTriggers(long.."\n")
  end,actions=function() return {T.click(ArjUI.fontLargerButton)} end},
  {name="larger-click",run=function()
   T.check(size()==11 and getFontSize(output)==11,"a real click on A▲ enlarges GAME OUTPUT text by one")
   T.check(saved()==11,"the new size is saved")
-  columns[11]=getColumnCount(output)
-  T.check(columns[11]<columns[10],"larger text wraps at fewer columns ("..columns[11].." < "..columns[10]..")")
+  columns[11]=T.wrapWidth(output)
+  T.check(columns[11]<columns[10],"a long line wraps into shorter rows at the larger size ("..columns[11].." < "..columns[10]..")")
   T.check(getFontSize("ArjUI_ChatBox")==9,"the chat console keeps its own size")
  end,actions=function() return {T.click(ArjUI.fontSmallerButton),T.click(ArjUI.fontSmallerButton)} end},
  {name="smaller-clicks",run=function()
   T.check(size()==9 and getFontSize(output)==9 and saved()==9,"two real clicks on A▼ reduce it by two and save")
-  T.check(getColumnCount(output)>columns[10],"smaller text wraps at more columns")
+  T.check(T.wrapWidth(output)>columns[10],"a long line wraps into longer rows at the smaller size")
   local f=ArjUI.OUTPUT_FONT
   expandAlias("ui font 99")
   T.check(size()==f.max and getFontSize(output)==f.max,"ui font clamps to the largest size")
@@ -49,6 +49,12 @@ T.steps({
   T.check(size()==14 and T.lines(output):find("ui font <7-24> | + | - | reset",1,true),"an unknown argument prints usage and changes nothing")
   expandAlias("ui font")
   T.check(T.lines(output):find("GAME OUTPUT text size: 14",1,true),"ui font alone reports the size")
+  local plain=T.wrapWidth(output)
+  expandAlias("ui set timestamps on"); expandAlias("ui font 15")
+  local stamped=T.wrapWidth(output)
+  expandAlias("ui set timestamps off")
+  T.check(stamped==T.wrapWidth(output)-13 and stamped<plain-13,"a size change with timestamps shown still leaves room for the time column")
+  expandAlias("ui font 14")
   local save=ArjUI.saveSettings
   ArjUI.saveSettings=function() return false end
   T.check(ArjUI:setOutputFontSize(12)==false and size()==14 and getFontSize(output)==14,"a failed save leaves the size as it was")
