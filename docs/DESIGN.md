@@ -251,7 +251,8 @@ row waits until a later one follows, as it may still be receiving text. A
 0.25 s timer also mirrors completed rows when no server line or command
 follows them (a timer's echo, a disconnect notice).
 `ui set timestamps on` shows Mudlet's per-line time column, which the main
-window's clock button cannot reach. Mudlet's
+window's clock button cannot reach. The column takes 13 characters inside the
+console, so GAME OUTPUT wraps that much earlier while it is shown. Mudlet's
 search box and F3 search only the covered main window, so GAME OUTPUT has its
 own box at the right of the room-name row: Enter or ▲ (Shift+F3) finds the next
 older match, ▼ (F3) the next newer one. The match is highlighted in gold,

@@ -1895,6 +1895,8 @@ function ArjUI:init()
   self.outputSearch = {}
 
   self.console = makeConsole(self.centerCol, "ArjUI_Console", "0.5%", 40, "99%", "100%-42px", self.outputFontSize, {0, 0, 0})
+  -- Geyser re-wraps through this method on every resize and text-size change.
+  self.console.resetAutoWrap = function() self:wrapOutput() end
   -- Mini-consoles start without the main window's scrollbar. Scrolling up
   -- still opens Mudlet's split view, with live output in the lower pane.
   self.console:enableScrollBar()
@@ -5274,6 +5276,19 @@ end
 function ArjUI:applyTimestamps()
   if not (self.console and enableTimeStamps and disableTimeStamps) then return end
   if self.settings.timestamps then enableTimeStamps(self.console.name) else disableTimeStamps(self.console.name) end
+  self:wrapOutput()
+end
+
+-- Mudlet draws the time column ("hh:mm:ss.zzz ", 13 characters) inside the
+-- console, but Geyser's auto-wrap measures the whole width: without this the
+-- end of every full row is drawn past the right edge.
+function ArjUI:wrapOutput()
+  local console = self.console
+  if not console then return end
+  Geyser.MiniConsole.resetAutoWrap(console)
+  if self.settings.timestamps and enableTimeStamps and console.wrapAt then
+    setWindowWrap(console.name, math.max(1, console.wrapAt - 13))
+  end
 end
 
 function ArjUI:setSetting(key, on)

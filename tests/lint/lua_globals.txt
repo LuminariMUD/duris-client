@@ -94,6 +94,7 @@ setClipboardText
 setConfig
 setFgColor
 setUnderline
+setWindowWrap
 speedwalk
 stopMusic
 stopSounds
