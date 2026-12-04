@@ -1551,6 +1551,8 @@ function ArjUI:resolveGame()
   local changed = self.game ~= game
   self.game, self.webOrigin = game, gameOrigins[game]
   if changed and ArjMapper then
+    -- Another world can reuse a zone number: drop its graphs and downloads.
+    for _,request in pairs(ArjMapper.requests or {}) do request.finish() end
     ArjMapper.state.zoneData = {}
     ArjMapper.state.lastZoneId = nil
   end
@@ -1583,7 +1585,18 @@ function ArjUI:changeWorld()
   self:renderTellContacts()
   self:applyPanelLayout()
   self:loadCustomCommands()
-  if ArjAuto then ArjAuto:load(); ArjAuto:setupKeys() end
+  if ArjAuto then ArjAuto:load(); ArjAuto:setupKeys(); ArjAuto:resetSession() end
+  -- Open menus, pending automation and roster tracking followed the other world.
+  if self.currentMenu then self:disposeWidget(self.currentMenu); self.currentMenu=nil end
+  if self.addCmdPopup then self:disposeWidget(self.addCmdPopup); self.addCmdPopup=nil end
+  self.rustRoster,self.rosterHeader,self.rosterSelection=nil,nil,nil
+  self.entryRoom,self.entryMap=nil,nil
+end
+
+-- An unresolved world leaves its features idle without any other sign.
+function ArjUI:noteUnknownGame()
+  if self.game or not select(3,getConnectionInfo()) then return end
+  self:note("<yellow>[ArjUI] Unrecognized game host. Type <white>ui game sbs<yellow> or <white>ui game newduris<yellow> to enable zone maps, wiki links, automation and custom commands.")
 end
 
 function ArjUI:gameCommand(mode)
@@ -1595,8 +1608,10 @@ function ArjUI:gameCommand(mode)
     self.gameMode=mode
     self:saveSettings()
     if self:resolveGame() then
+      -- The socket and its character are unchanged: keep the session, retire
+      -- what the other world's settings started and reload the map source.
       self:changeWorld()
-      self:endSession()
+      if ArjMapper then ArjMapper:reloadZone() end
     end
   end
   self:note(self:gameStatus())
@@ -2158,6 +2173,7 @@ function ArjUI:init()
     self.console:cecho("<dim_gray>  Created by Arjin / Arjinius<reset>\n")
     self.console:cecho("<gold>═══════════════════════════════<reset>\n\n")
   end
+  self:noteUnknownGame()
 end
 
 function ArjUI:layout()
@@ -3026,6 +3042,7 @@ function ArjUI:registerGMCPHandlers()
   h = registerAnonymousEventHandler("sysConnectionEvent", function()
     if self:resolveGame() then self:changeWorld() end
     self:endSession()
+    self:noteUnknownGame()
   end)
   table.insert(self.eventHandlers, h)
   h = registerAnonymousEventHandler("sysProtocolDisabled", function(_, protocol)
