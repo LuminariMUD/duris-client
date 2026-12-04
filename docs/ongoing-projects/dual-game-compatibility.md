@@ -148,8 +148,8 @@ shutdown and cleanup for every case. The same package passed all 182 assertions
 from `connections`, `game-session`, `newduris-wire` and `protocol-wire` on
 4.19.1. The final 5.1.2 ship reading-position test passed all 110 assertions.
 The 9 lint, 11 controller and 15 release unit tests and the release-payload
-comparison passed. Package SHA-256:
-`aa334f9924bcdde33988e219fc8372a30cfa613140e8ea4eb8a5a2c63542d6df`.
+comparison passed. Final Luacheck 1.2.0 and Ruff 0.14.10 checks also passed. A final local-variable rename removed a shadowing warning; stripped Lua 5.1 bytecode was verified identical for all three scripts against the full-suite candidate. Final package SHA-256:
+`761a905b7b406776ffc69118b036dfc828fb9bb5f664c3719368af4b1ded26a8`.
 
 The retained workstation evidence is
 `~/.local/share/duris-client-dev/dual-game-qualification-20261204/`.

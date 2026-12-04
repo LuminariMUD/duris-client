@@ -6314,8 +6314,8 @@ function ArjUI:renderShip()
           if self.shipBox~=box or self.shipPaintCount~=paint or self.activeTab~="ship"
               or not self:panelIsVisible("character") then return end
           local settled=getRowCount(box.name)
-          local target,cursor=saved.top+settled,box:getScroll()
-          if settled<rows and cursor>target and cursor<=line then box:scrollTo(target) end
+          local desiredCursor,cursor=saved.top+settled,box:getScroll()
+          if settled<rows and cursor>desiredCursor and cursor<=line then box:scrollTo(desiredCursor) end
         end)
       end
     end

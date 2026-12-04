@@ -1655,7 +1655,7 @@ and `/tmp/duris-dual-scroll-final512/20261204T002457Z-1f517682-connections`. The
 earlier GMCP adoption log. See the [implementation handoff](dual-game-compatibility.md)
 for the PR stack and the final verification record.
 
-The final 2.17.2 runtime commit was `e340b1a`. Its isolated Linux reference
+The 2.17.2 full-suite candidate was `e340b1a`. A subsequent local-variable rename passed pinned Luacheck and Ruff and produced identical stripped Lua 5.1 bytecode in all three scripts. Its isolated Linux reference
 suite passed all 39 expectations (33 ordinary plus 6 intentional failures).
 Review covered the 33 final screenshots and the map, account roster, rendered
 spell catalog, SBS wire panels, ship scroll and Errors checkpoints. An early
