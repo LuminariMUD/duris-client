@@ -146,12 +146,16 @@ def bootstrap(run, config):
     if profile.exists():
         raise RuntimeError("Refusing to overwrite an existing profile")
     (profile / "current").mkdir(parents=True)
-    # Mudlet 5.1.2 overlays the map header with its first-run settings tour.
-    # Acknowledge that onboarding only in the disposable test configuration.
-    (run / "config/mudlet/Mudlet.ini").write_text("[whatsNew]\nredesignedSettings\\dismissed=true\n")
     shutil.copyfile(TESTS / "profile.xml", profile / "current/2000-01-01#00-00-00.xml")
     (profile / "url").write_bytes(b"\x00\x00\x00\x12" + "127.0.0.1".encode("utf-16-be"))
     (profile / "port").write_bytes(b"\x00\x00\x00\x0a" + "65534".encode("utf-16-be"))
+    # Mudlet 5.1+ treats a configuration that already holds a profile as an
+    # upgrade and points out new features with a balloon under the menu bar.
+    # It is a translucent tooltip window, which `import -window` records as an
+    # opaque black rectangle over the top-left panels on uncomposited Xvfb.
+    # Mark the known balloons as dismissed, as a returning player would have.
+    (run / "config/mudlet/Mudlet.ini").write_text("[whatsNew]\n" + "".join(
+        feature + "\\dismissed=true\n" for feature in ("redesignedSettings", "profileTabShortcuts")))
     config["profile"] = str(profile)
     script = (TESTS / "bootstrap.lua").read_text()
     package = ET.Element("MudletPackage", version="1.001")

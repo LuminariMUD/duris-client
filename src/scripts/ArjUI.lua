@@ -43,7 +43,7 @@ function ArjUI:kill()
   end
   for _, id in ipairs(self.portAliases or {}) do killAlias(id) end
   self.portAliases = {}
-  self:bindSearchKeys(false)
+  self:bindOutputKeys(false)
   for _, handler in ipairs(self.eventHandlers) do
     killAnonymousEventHandler(handler)
   end
@@ -158,7 +158,7 @@ function ArjUI:setVisible(visible)
   if visible then
     -- Text read in the main window while the UI was hidden stays there.
     self:resetMainMirror()
-    self:bindSearchKeys(true)
+    self:bindOutputKeys(true)
     self.bg:show()
     self.main:show()
     self:layout()
@@ -167,7 +167,7 @@ function ArjUI:setVisible(visible)
     self.main:hide()
     self.bg:hide()
     -- The main window is readable again, so Mudlet's own F3 search returns.
-    self:bindSearchKeys(false)
+    self:bindOutputKeys(false)
     if self.currentMenu then self.currentMenu:hide() end
     for _, chat in pairs(self.privateChats) do
       if chat.window then chat.window:hide() end
@@ -934,7 +934,7 @@ function ArjUI:resetCharacterState()
     timeOfDay = nil,  -- unknown until structured time or a legacy reply arrives
   }
 
-  self.initialDataRequested,self.skipLoginCommands = false,false
+  self.initialDataRequested = false
   self.spellCapture, self.prepTimer = nil, nil
   self.state.spellView = "interface"
 
@@ -1552,6 +1552,8 @@ function ArjUI:resolveGame()
   local changed = self.game ~= game
   self.game, self.webOrigin = game, gameOrigins[game]
   if changed and ArjMapper then
+    -- Another world can reuse a zone number: drop its graphs and downloads.
+    for _,request in pairs(ArjMapper.requests or {}) do request.finish() end
     ArjMapper.state.zoneData = {}
     ArjMapper.state.lastZoneId = nil
   end
@@ -1584,7 +1586,18 @@ function ArjUI:changeWorld()
   self:renderTellContacts()
   self:applyPanelLayout()
   self:loadCustomCommands()
-  if ArjAuto then ArjAuto:load(); ArjAuto:setupKeys() end
+  if ArjAuto then ArjAuto:load(); ArjAuto:setupKeys(); ArjAuto:resetSession() end
+  -- Open menus, pending automation and roster tracking followed the other world.
+  if self.currentMenu then self:disposeWidget(self.currentMenu); self.currentMenu=nil end
+  if self.addCmdPopup then self:disposeWidget(self.addCmdPopup); self.addCmdPopup=nil end
+  self.rustRoster,self.rosterHeader,self.rosterSelection=nil,nil,nil
+  self.entryRoom,self.entryMap=nil,nil
+end
+
+-- An unresolved world leaves its features idle without any other sign.
+function ArjUI:noteUnknownGame()
+  if self.game or not select(3,getConnectionInfo()) then return end
+  self:note("<yellow>[ArjUI] Unrecognized game host. Type <white>ui game sbs<yellow> or <white>ui game newduris<yellow> to enable zone maps, wiki links, automation and custom commands.")
 end
 
 function ArjUI:gameCommand(mode)
@@ -1596,10 +1609,12 @@ function ArjUI:gameCommand(mode)
     self.gameMode=mode
     self:saveSettings()
     if self:resolveGame() then
-      local alreadyPlaying=self.initialDataRequested
+      -- The socket and its character are unchanged: keep the session, retire
+      -- what the other world's settings started and reload the map source.
       self:changeWorld()
-      self:endSession()
-      self.skipLoginCommands=alreadyPlaying
+      -- Room rows, the spell hint and the damage label differ by game.
+      self:renderAll(); self:renderActiveTab(); self:renderDamage()
+      if ArjMapper then ArjMapper:reloadZone() end
     end
   end
   self:note(self:gameStatus())
@@ -1814,12 +1829,12 @@ function ArjUI:init()
     self["search" .. spec[1]] = button
   end
   self.outputSearch = {}
-  self:bindSearchKeys(true)
 
   self.console = makeConsole(self.centerCol, "ArjUI_Console", "0.5%", 40, "99%", "100%-42px", 10, {0, 0, 0})
   -- Mini-consoles start without the main window's scrollbar. Scrolling up
   -- still opens Mudlet's split view, with live output in the lower pane.
   self.console:enableScrollBar()
+  self:bindOutputKeys(true)
   -- Echoed commands and script output written to the hidden main window are
   -- mirrored from here on; earlier main-window lines stay where they are.
   self:resetMainMirror()
@@ -2163,6 +2178,7 @@ function ArjUI:init()
     self.console:cecho("<dim_gray>  Created by Arjin / Arjinius<reset>\n")
     self.console:cecho("<gold>═══════════════════════════════<reset>\n\n")
   end
+  self:noteUnknownGame()
 end
 
 function ArjUI:layout()
@@ -2919,7 +2935,7 @@ function ArjUI:debugReportLines()
     countOf(self.eventHandlers), timers, countOf(self.runtimeTriggers) + countOf(self.portTriggers)
       + countOf(self.captureTriggerIds) + countOf(self.captureTriggers) + (self.routeAllTriggerId and 1 or 0),
     countOf(self.portAliases) + (self.uiOnAlias and 1 or 0) + (self.uiOffAlias and 1 or 0) + (self.debugAlias and 1 or 0),
-    countOf(self.portKeys) + countOf(self.searchKeys))
+    countOf(self.portKeys) + countOf(self.outputKeys))
   if ArjMapper then
     add("ArjMapper: %s, %d handlers", ArjMapper.state and (ArjMapper.state.enabled and "on" or "off") or "not started",
       countOf(ArjMapper.handlers))
@@ -2998,13 +3014,9 @@ function ArjUI:registerGMCPHandlers()
   
   -- Prompt-based refresh for immediate updates
   h = registerAnonymousEventHandler("sysDataSendRequest", function(_, command)
-    if self.rustRoster then
-      local selection=trim(command):lower()
-      if self.rosterSelection~=true then
-        self.rosterSelection=(selection=="new" or selection=="n") or selection:match("^%a+$")
-        self.entryRoom,self.entryMap=nil,nil
-      end
-    end
+    -- Any answer to the roster can start an entry. With game data switched
+    -- off, later commands follow before the identity snapshot confirms it.
+    if self.rustRoster and trim(command)~="" then self.rosterSelection=true end
     -- Prefer visible output once another command is sent, including a manual
     -- time request while the automatic reply is missing or still in flight.
     self.timeQuerySilent = false
@@ -3035,6 +3047,7 @@ function ArjUI:registerGMCPHandlers()
   h = registerAnonymousEventHandler("sysConnectionEvent", function()
     if self:resolveGame() then self:changeWorld() end
     self:endSession()
+    self:noteUnknownGame()
   end)
   table.insert(self.eventHandlers, h)
   h = registerAnonymousEventHandler("sysProtocolDisabled", function(_, protocol)
@@ -3298,10 +3311,9 @@ function ArjUI:onLoginDetected()
   if self:atAccountMenu() then return end
   if self.initialDataRequested then return end
   self.initialDataRequested = true
-  if self.game and not self.skipLoginCommands and ArjAuto then
+  if self.game and ArjAuto then
     for _,cmd in ipairs(ArjAuto.loginCommands or {}) do send(cmd,false) end
   end
-  self.skipLoginCommands=false
   -- Render after short delay to allow any pending GMCP data to arrive
   self:after(0.5, function()
     if ArjUI then ArjUI:renderAll() end
@@ -3560,7 +3572,7 @@ function ArjUI:onCharStatus()
   if not gmcp or not gmcp.Char or not gmcp.Char.Status then return end
   local s = gmcp.Char.Status
   if self.rustRoster then
-    if type(s.name)~="string" or not (self.rosterSelection==true or self.rosterSelection==s.name:lower()) then return end
+    if type(s.name)~="string" or not self.rosterSelection then return end
     self.rustRoster,self.rosterSelection=nil,nil
     -- A Rust entry can emit Room.Info before its identity snapshot.
     if self.entryRoom then
@@ -6343,6 +6355,7 @@ function ArjUI:showHelp()
   self:note("<white>ui layout<dim_gray>             panel controls and reset; right-click a panel title for actions")
   self:note("<white>ui set<dim_gray>                list toggles; <white>ui set <name> on|off<dim_gray> changes one")
   self:note("<white>ui set compactHeader on|off<dim_gray>  quiet gradient (on) or Stormwatch scenery (off)")
+  self:note("<white>Ctrl+End / Ctrl+keypad Enter<dim_gray>  return GAME OUTPUT to live text and keep scrollback")
   self:note("<white>ui find <text><dim_gray>       list recent GAME OUTPUT lines containing text; click one to scroll there")
   self:note("<white>SHIP: Bridge / Details<dim_gray>  local views; Copy exports Details. Look ship / Look crew / Contacts request reference text.")
   self:note("<white>mapper<dim_gray>                mapper help")
@@ -7141,9 +7154,11 @@ local function chars(text) return utf8 and utf8.len(text) or #text end
 -- F3 / Shift+F3 step through GAME OUTPUT matches, as in Mudlet's main window.
 -- Mudlet's optional F3 shortcut would take the key first, so it is paused
 -- while the UI covers the main window and restored when hidden or removed.
-function ArjUI:bindSearchKeys(on)
-  for _, id in ipairs(self.searchKeys or {}) do pcall(killKey, id) end
-  self.searchKeys = {}
+function ArjUI:bindOutputKeys(on)
+  -- A script reload can inherit the F3 bindings from an older package.
+  for _, id in ipairs(self.outputKeys or self.searchKeys or {}) do pcall(killKey, id) end
+  self.searchKeys = nil
+  self.outputKeys = {}
   -- The pause is saved with the UI settings: Mudlet saves its own profile
   -- settings on exit, often without this script's teardown having run.
   if not on then
@@ -7152,13 +7167,18 @@ function ArjUI:bindSearchKeys(on)
   end
   local ok, f3 = pcall(getConfig, "f3SearchEnabled")
   if ok and f3 == true and pcall(setConfig, "f3SearchEnabled", false) then self.f3Paused = true; self:saveSettings() end
-  local shift = mudlet and mudlet.keymodifier and mudlet.keymodifier.Shift or 0x02000000
-  local f3key = mudlet and mudlet.key and mudlet.key.F3 or 0x01000032
-  local none = mudlet and mudlet.keymodifier and mudlet.keymodifier.None or 0
-  for _, spec in ipairs({{none, "newer"}, {shift, "older"}}) do
-    local ok2, id = pcall(tempKey, spec[1], f3key, function() ArjUI:searchOutput(spec[2]) end)
-    if ok2 and id then table.insert(self.searchKeys, id) end
+  local keys, mods = mudlet.key, mudlet.keymodifier
+  local function bind(modifiers, key, callback)
+    local bound, id = pcall(tempKey, modifiers, key, callback)
+    if bound and id then table.insert(self.outputKeys, id) end
   end
+  bind(mods.None, keys.F3, function() self:searchOutput("newer") end)
+  bind(mods.Shift, keys.F3, function() self:searchOutput("older") end)
+  -- Main Ctrl+Return clears Mudlet's main console before package keys run.
+  local function live() scrollTo(self.console.name) end
+  bind(mods.Control, keys.End, live)
+  bind(mods.Control + mods.Keypad, keys.End, live)
+  bind(mods.Control + mods.Keypad, keys.Enter, live)
 end
 
 -- Put back the colors under the previous match's highlight.
