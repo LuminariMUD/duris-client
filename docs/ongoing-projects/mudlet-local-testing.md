@@ -1677,3 +1677,9 @@ assertions in `/tmp/duris-dual-session-final/20261203T225319Z-0b625de8-game-sess
 Errors captures were inspected. The test covers same-name re-entry, a second
 character, pending room delivery, protocol resync, saved actions, disposal
 of the private send window and suppression of the New Duris roller.
+
+Mudlet 5.0.1 passed all 33 `newduris-wire` assertions in
+`/tmp/duris-dual-wire-proofs/20261203T232504Z-436c842f-newduris-wire`. Reviewed catalog, named-action and Errors screenshots.
+Both live test profiles also entered their respective games using hostname
+detection over TLS. Final live and minimum-version evidence is tracked
+in the [dual-game plan](dual-game-compatibility.md).

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.17.0 - 2026-12-04
+
+- The New Duris spell panel reads circle lists, paging and preparation replies. The clock, scan formatting, combat displays, ship contacts and character menus now handle the Rust gateway’s output. Ambiguous player rows remain readable without offering commands for the wrong target.
+
 ## 2.16.0 - 2026-12-04
 
 - Recognize New Duris character selection and retire actions when returning to the roster. Saved login commands run once per entry, and upgrading the package while playing does not repeat them. Automation, custom commands and private conversations follow the selected game, and the New Duris bonus screen stays under player control.

@@ -1,5 +1,25 @@
 # Fixture provenance
 
+`newduris-gmcp.json` was captured on 2026-12-04 from the Rust gateway and
+SpacetimeDB module at `487847c5e6b5be5e64d35f2fdd8e2bd2cbea7c2a`. A private
+loopback instance imported the pinned DurisWorld
+`efb3757c069f1e67c22491239e1c2915241ad283` and the repository SQL fixtures,
+using the golden harness seed and clock. A generated Human Sorcerer, Portmage,
+supplied the reconnect packets and the text of six commands. Text retains line
+breaks and prompts with terminal colors and protocol frames removed. The
+`armor` snapshot and opened-door room come from the Rust affect-timer and
+room-refresh harnesses in independent fixture sessions. Both passed. The
+reconnect harness yielded its startup frames but its separate plain-text
+equality assertion compared output containing decoded GMCP markers with a
+non-GMCP client's output. This capture does not claim that assertion passed.
+
+`newduris-wire` replays those packets in the native Mudlet Telnet decoder,
+ignores SBS subscription advertisements, and splits the captured catalog
+using the Rust pager format to exercise both forms of paging. The non-caster
+sentence, ambiguous targets, combat prompts, damage text and ship transitions
+are supplemental cases. Character creation, account data and credentials
+never form part of the records.
+
 Current capture (2026-11-10): `server-gmcp.json` records Duris
 `08b98339dbfb6b2541f6647558428673c1735498`, with 26 source hashes and 12
 phases. See [the server handoff](../../../docs/ongoing-projects/server-interface-handoff.md)

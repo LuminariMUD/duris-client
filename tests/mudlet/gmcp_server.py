@@ -8,11 +8,12 @@ import time
 
 
 class GMCPServer:
-    def __init__(self, log, interfaces=False):
+    def __init__(self, log, interfaces=False, newduris=False):
         self.log = Path(log)
         self.received = []
         self.sockets = []
         packets = json.loads((Path(__file__).parent / 'fixtures/server-gmcp.json').read_text())['phases']
+        rust = json.loads((Path(__file__).parent / "fixtures/newduris-gmcp.json").read_text()) if newduris else None
         owner = self
 
         class Handler(socketserver.BaseRequestHandler):
@@ -29,6 +30,7 @@ class GMCPServer:
                 interests = set()
                 buckets = {}
                 playing = False
+                noncaster = False
                 spell_reply_pending = False
                 pager = []
                 estimate = {"state": "complete", "estimatedSeconds": 0}
@@ -99,6 +101,9 @@ class GMCPServer:
                                     message = data[3:end].decode('utf-8')
                                     owner.received.append(message)
                                     owner.log.write_text(json.dumps(owner.received, indent=2))
+                                    if newduris:
+                                        data = data[end + 2:]
+                                        continue
                                     package, _, payload = message.partition(' ')
                                     if package in {'Core.Supports.Set', 'Core.Supports.Add',
                                                    'Core.Supports.Remove'} and allow('supports'):
@@ -126,6 +131,27 @@ class GMCPServer:
                         if byte == 10:
                             phase = command.decode('utf-8').strip()
                             command.clear()
+                            if rust:
+                                if phase == 'enter':
+                                    for package, payload in rust['entry']:
+                                        packet(package, payload)
+                                elif phase == 'refresh':
+                                    packet('Room.Info', rust['room'])
+                                    packet('Char.Affects', rust['affects'])
+                                elif phase == 'noncaster':
+                                    noncaster = True
+                                elif phase == 'spells' and noncaster:
+                                    self.request.sendall(b"Duh! You aren't of the casting type!\r\n< 30h/30H >\xff\xf9")
+                                elif phase == 'spells':
+                                    lines = rust['text'][phase].splitlines(keepends=True)
+                                    pager = [''.join(lines[18:])]
+                                    reply = ''.join(lines[:18]) + '[Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/2)]\n'
+                                    self.request.sendall(reply.replace('\n', '\r\n').encode() + b'\xff\xf9')
+                                elif phase == '' and pager:
+                                    self.request.sendall(pager.pop().replace('\n', '\r\n').encode() + b'\xff\xf9')
+                                elif phase in rust['text']:
+                                    self.request.sendall(rust['text'][phase].replace('\n', '\r\n').encode() + b'\xff\xf9')
+                                continue
                             if interfaces and phase == 'interfaces':
                                 playing = True
                                 capabilities(True)

@@ -7,6 +7,7 @@ Compatibility assessment, 2026-12-02. Client 2.14.0.
 ## Implementation handoff
 
 - The assessment is in [PR #61](https://github.com/LuminariMUD/duris-client/pull/61). The first implementation branch is `branch/dual-game-world-selection` in the dedicated `durisclient-dual-game-compatibility` worktree.
+- Character lifetime and saved actions are open in [PR #64](https://github.com/LuminariMUD/duris-client/pull/64). Work on the spell, targeting, combat and text panels follows on `branch/dual-game-panel-compatibility`. Captured a real Rust sorcerer's catalog, preparation reply and reconnect packets in an isolated world at the pinned server revision. The Rust room-refresh and affect-timer harnesses passed.
 - Map implementation is [PR #62](https://github.com/LuminariMUD/duris-client/pull/62), stacked on #61. Character lifecycle and command isolation are implemented on `branch/dual-game-character-session`. The Mudlet 5.0.1 `game-session` scenario passed 18 assertions including same-name re-entry, world-specific files, canceled timers and suppressed Rust reroll. The map suite initially exposed a screenshot timing dependency in the existing cast scenario. The corrected cast fixture passed separately on the world-selection branch.
 - World selection, both wiki links and map isolation are implemented on the first runtime branch. The `worlds` and `maps` scenarios passed on Mudlet 5.0.1. The world fixture exercised real clicks, both map origins, an overlapping zone and an outstanding download. Character lifecycle, command isolation, panel differences, Rust wire records and final qualification follow in dependent PRs. The existing SBS fixtures remain the regression baseline.
 
@@ -97,4 +98,17 @@ Document **one Mudlet profile per game** as the easiest setup. Profile-local fil
 3. **Panels and targeting.** Add the Rust spell parser, partial/unknown states, text-command ownership and target-action restrictions. Replay empty/duplicate gear, ordinary and paged spells, non-caster, incoming/outgoing tells, exact enemy HP with a partial prompt, displayed damage, warded targets, and unkeyed ship packets. Keep the richer SBS fixtures intact, including nested owner items, selectors, chat links, damage deduplication and preparation. Add server features only for capabilities where exact parity is actually wanted.
 4. **Prove both connections in Mudlet.** Extend the existing Telnet replay peer with a Rust mode that ignores subscriptions and sends its actual gateway JSON and rendered text. Capture Rust records from an isolated Rust test world and record their revision and provenance alongside the C records. Reuse the Rust reconnect, affect-timer and room-refresh harnesses to obtain representative cases. Exercise real UI clicks and aliases, then run `python3 scripts/mudlet_suite.py` on Mudlet 5.0+ and inspect screenshots and Errors. Finally use separate live profiles for an ordinary entry/re-entry, walking, a map link, gear, spells, chat and combat on each game. Qualify the declared 4.19.1 minimum separately. [Client wire peer](../../tests/mudlet/gmcp_server.py) · [Client test guide](../LINUX_DEVELOPMENT.md) · [Rust reconnect harness](https://github.com/moshehbenavraham/duris-rs/blob/487847c5e6b5be5e64d35f2fdd8e2bd2cbea7c2a/scripts/test_gmcp_reconnect.py)
 
+The Rust hull-layout source confirms why the original dock routes diverge. A sloop takes one south step from bridge to entry, a clipper two, a frigate three, and a cruiser changes decks. The New Duris dock helpers use the inspected routes for the twelve player hulls when a docked bridge is known. Other locations and hulls leave the commands idle. [Rust hull layouts](https://github.com/moshehbenavraham/duris-rs/blob/487847c5e6b5be5e64d35f2fdd8e2bd2cbea7c2a/crates/duris-systems/src/ships/base.rs#L38)
+
 The first shippable milestone is one package that selects the right world, presents reliable shared panels and retires old actions on every switch. If the two server teams later want equal precision, the highest-value Rust additions are viewer-valid room selectors, explicit session/body boundaries and attributable hit events. Owner item snapshots and preparation updates would then restore the corresponding SBS interactions without duplicating client panels.
+
+### Qualification in progress
+
+The Rust panel branch now includes the real gateway wire fixture, both forms
+of paging, commands typed by the player, a non-caster reply, gear, time,
+target safety, combat, scan and unkeyed ships. The 33-assertion wire scenario
+passed on Mudlet 5.0.1. Both live test accounts authenticated over TLS, with
+shared panels populated, the correct world detected, and walking/return
+observed. A public SBS wiki HTTPS request reset before the HTTP response.
+Remaining work includes live character re-entry, chat, safe dummy combat,
+wiki-button evidence, a separate 4.19.1 portable-profile check and final CI.
