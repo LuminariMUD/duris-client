@@ -575,7 +575,10 @@ function ArjUI:applyPanelLayout()
   for _,panel in pairs(self.panels or {}) do self:applyPanel(panel) end
   self:reconcilePanelViews()
   if self.maximizedPanel and not self.hidden then self.panels[self.maximizedPanel].frame:raiseAll() end
-  if self.panelsButton then self.panelsButton:raise(); self.resetLayoutButton:raise() end
+  if self.panelsButton then
+    self.panelsButton:raise(); self.resetLayoutButton:raise()
+    self.fontSmallerButton:raise(); self.fontLargerButton:raise()
+  end
   if self.musicTitle and self.music.show and self.musicFits then
     for _,w in ipairs(self:musicWidgets()) do w:raise() end
   end
@@ -733,6 +736,67 @@ function ArjUI:setupPanelControls()
   self.resetLayoutButton=makePanel(self.main,"ArjUI_ResetLayoutButton",0,0,92,22,self.styles.header)
   self.resetLayoutButton:echo("Reset layout")
   self.resetLayoutButton:setClickCallback(function() self:resetLayout() end)
+  self.fontSmallerButton=makePanel(self.main,"ArjUI_FontSmallerButton",0,0,self.FONT_BUTTON,22,self.styles.header)
+  self.fontSmallerButton:echo("A▼")
+  self.fontSmallerButton:setClickCallback(function() self:stepOutputFont(-1) end)
+  self.fontLargerButton=makePanel(self.main,"ArjUI_FontLargerButton",0,0,self.FONT_BUTTON,22,self.styles.header)
+  self.fontLargerButton:echo("A▲")
+  self.fontLargerButton:setClickCallback(function() self:stepOutputFont(1) end)
+  self:renderFontControls()
+end
+
+-- ============================================================
+-- GAME OUTPUT TEXT SIZE (A▼ / A▲ header buttons, ui font)
+-- ============================================================
+-- Only the main feed changes: the other consoles are sized to their panels.
+ArjUI.OUTPUT_FONT = { default = 10, min = 7, max = 24 }
+ArjUI.FONT_BUTTON = 28
+-- Panels (76) + Reset layout (92) + the two font buttons, 4px apart.
+ArjUI.HEADER_CONTROLS = 76 + 4 + 92 + 2 * (4 + ArjUI.FONT_BUTTON)
+
+function ArjUI:normalizeOutputFont(size)
+  local f = self.OUTPUT_FONT
+  size = tonumber(size)
+  if not size or size ~= size then return f.default end
+  return math.max(f.min, math.min(f.max, math.floor(size + .5)))
+end
+
+function ArjUI:renderFontControls()
+  if not self.fontSmallerButton then return end
+  local f, size = self.OUTPUT_FONT, self.outputFontSize or self.OUTPUT_FONT.default
+  local now = " (now " .. size .. ")"
+  self.fontSmallerButton:setToolTip(size <= f.min and "GAME OUTPUT text is at its smallest" .. now or "Smaller GAME OUTPUT text" .. now)
+  self.fontLargerButton:setToolTip(size >= f.max and "GAME OUTPUT text is at its largest" .. now or "Larger GAME OUTPUT text" .. now)
+end
+
+-- Returns true when the size is in effect and saved (or already was).
+function ArjUI:setOutputFontSize(size)
+  local prior = self.outputFontSize or self.OUTPUT_FONT.default
+  size = self:normalizeOutputFont(size)
+  if size == prior then return true end
+  self.outputFontSize = size
+  if not self:saveSettings() then self.outputFontSize = prior; return false end
+  -- Geyser re-wraps an autoWrap console at its new character width.
+  if self.console then self.console:setFontSize(size) end
+  self:renderFontControls()
+  return true
+end
+
+function ArjUI:stepOutputFont(delta)
+  return self:setOutputFontSize((self.outputFontSize or self.OUTPUT_FONT.default) + delta)
+end
+
+function ArjUI:fontCommand(arg)
+  local f = self.OUTPUT_FONT
+  if arg == "" then arg = nil end
+  if arg == "+" or arg == "-" then self:stepOutputFont(arg == "+" and 1 or -1)
+  elseif arg == "reset" then self:setOutputFontSize(f.default)
+  elseif arg and arg:match("^%d+$") then self:setOutputFontSize(tonumber(arg))
+  elseif arg then
+    self:note(string.format("<tan>ui font <%d-%d> | + | - | reset", f.min, f.max)); return
+  end
+  self:note(string.format("<tan>GAME OUTPUT text size: <white>%d<tan> (default %d, %d-%d). Change it with A▼ / A▲ above the panels or ui font <size>|+|-|reset.",
+    self.outputFontSize or f.default, f.default, f.min, f.max))
 end
 
 function ArjUI:layoutCommand(action)
@@ -1830,7 +1894,7 @@ function ArjUI:init()
   end
   self.outputSearch = {}
 
-  self.console = makeConsole(self.centerCol, "ArjUI_Console", "0.5%", 40, "99%", "100%-42px", 10, {0, 0, 0})
+  self.console = makeConsole(self.centerCol, "ArjUI_Console", "0.5%", 40, "99%", "100%-42px", self.outputFontSize, {0, 0, 0})
   -- Mini-consoles start without the main window's scrollbar. Scrolling up
   -- still opens Mudlet's split view, with live output in the lower pane.
   self.console:enableScrollBar()
@@ -2203,6 +2267,8 @@ function ArjUI:layout()
     local controlsY=math.max(0,banner-24)
     self.panelsButton:move(insetX,controlsY)
     self.resetLayoutButton:move(insetX+80,controlsY)
+    self.fontSmallerButton:move(insetX+176,controlsY)
+    self.fontLargerButton:move(insetX+180+self.FONT_BUTTON,controlsY)
     self:layoutMusic(insetX,controlsY,rootW)
   end
   self:applyPanelLayout()
@@ -5175,6 +5241,7 @@ ArjUI.settingsDefaults = {
 function ArjUI:loadSettings()
   self.settings = {}
   self.shipMode, self.f3Paused = "bridge", false
+  self.outputFontSize = self.OUTPUT_FONT.default
   for k, v in pairs(self.settingsDefaults) do self.settings[k] = v end
   local data=self:readProfileJSON(getMudletHomeDir().."/arjui_settings.json")
   self.gameMode = data and gameOrigins[data.gameMode] and data.gameMode or "auto"
@@ -5183,6 +5250,7 @@ function ArjUI:loadSettings()
   if data then
     self.shipMode = data.shipMode=="details" and "details" or "bridge"
     self.f3Paused = data.f3Paused == true
+    self.outputFontSize = self:normalizeOutputFont(data.outputFontSize)
     for k, v in pairs(data) do
       if self.settingsDefaults[k] ~= nil then self.settings[k] = (v == true) end
     end
@@ -5195,6 +5263,7 @@ function ArjUI:saveSettings()
   data.gameMode=self.gameMode
   data.shipMode=self.shipMode or "bridge"
   if self.f3Paused then data.f3Paused = true end
+  data.outputFontSize = self:normalizeOutputFont(self.outputFontSize)
   if self.sound then data.sound = self:normalizeSound(self.sound) end
   if self.music then data.music = self:normalizeMusic(self.music) end
   return self:writeProfileJSON(path,data,"UI settings")
@@ -6379,6 +6448,7 @@ function ArjUI:showHelp()
   self:note("<white>ui set compactHeader on|off<dim_gray>  quiet gradient (on) or Stormwatch scenery (off)")
   self:note("<white>Ctrl+End / Ctrl+keypad Enter<dim_gray>  return GAME OUTPUT to live text and keep scrollback")
   self:note("<white>ui find <text><dim_gray>       list recent GAME OUTPUT lines containing text; click one to scroll there")
+  self:note("<white>ui font <size>|+|-|reset<dim_gray>  GAME OUTPUT text size; the A▼ / A▲ buttons above the panels do the same")
   self:note("<white>SHIP: Bridge / Details<dim_gray>  local views; Copy exports Details. Look ship / Look crew / Contacts request reference text.")
   self:note("<white>mapper<dim_gray>                mapper help")
   self:note("<white>auto<dim_gray>                  automation and utility aliases (ArjAuto)")
@@ -6810,12 +6880,12 @@ end
 
 -- Right-aligned in the header band, level with Panels / Reset layout. The
 -- title shrinks first; the strip hides when even the shortest one would
--- reach the layout buttons.
+-- reach the layout and text-size buttons.
 function ArjUI:layoutMusic(insetX, controlsY, rootW)
   if not self.musicTitle then return end
   local b, gap = self.MUSIC_BUTTON, self.MUSIC_GAP
   local buttons = 3 * b + 3 * gap
-  local room = rootW - 172 - 12 - buttons
+  local room = rootW - self.HEADER_CONTROLS - 12 - buttons
   local fits = room >= self.MUSIC_TITLE_MIN
   self.musicFits = fits
   if not fits or not self.music.show or self.hidden then
@@ -7428,6 +7498,7 @@ function ArjUI:setupAliases()
   table.insert(self.portAliases, tempAlias("^ui sound(?: (.+))?$", function() ArjUI:soundCommand(matches[2]) end))
   table.insert(self.portAliases, tempAlias("^ui music(?: (.+))?$", function() ArjUI:musicCommand(matches[2]) end))
   table.insert(self.portAliases, tempAlias("^ui find (.+)$", function() ArjUI:findInOutput(matches[2]) end))
+  table.insert(self.portAliases, tempAlias("^ui font(?: (.+))?$", function() ArjUI:fontCommand(matches[2]) end))
   table.insert(self.portAliases, tempAlias("^ui set (\\w+) (on|off)$", function()
     local key, val = matches[2], matches[3] == "on"
     if ArjUI:setSetting(key, val) then
