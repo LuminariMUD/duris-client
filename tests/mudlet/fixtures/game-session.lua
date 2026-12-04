@@ -53,6 +53,13 @@ T.steps({
     T.check(count("rust-entry")==2,"protocol resync is not a login")
     roster(); selectCharacter("Birch")
     T.check(ArjUI.playerName=="Birch" and count("rust-entry")==3,"different character entry")
+    -- Game data is off at entry: commands follow the selection before any identity.
+    roster()
+    for _,command in ipairs({"Cedar","look","toggle gmcp"}) do raiseEvent("sysDataSendRequest",command) end
+    room(90010); status("Cedar")
+    T.check(ArjUI.playerName=="Cedar" and not ArjUI:atAccountMenu() and ArjMapper.state.currentRoom==90010
+      and count("rust-entry")==4,"identity resumed after gameplay commands confirms the entry")
+    roster(); selectCharacter("Birch")
     room(90010)
     T.emit("Room.Info",{num=90010,npcs={{name="wolf",keyword="wolf"}},players={{name="Axe"}}})
     T.emit("Group.Status",{members={{name="Old ally"}},size=1})
@@ -61,12 +68,18 @@ T.steps({
     feedTriggers("GMCP off. No game data will be sent over GMCP.\n")
     T.check(#ArjUI.state.group==0 and not ArjAuto:targetContact() and not next(ArjAuto.timers),"stream withdrawal retires group and ship actions")
     T.check(#ArjUI.state.npcs==0 and #ArjUI.state.players==0,"in-game GMCP toggle invalidates room targets")
+    T.emit("Room.Info",{num=90010,npcs={{name="a red shape",keyword=""}}})
+    T.check(T.lines(ArjUI.mobsBox.name):find("a red shape",1,true),"New Duris lists a masked NPC")
     expandAlias("ui game sbs")
+    T.check(not T.lines(ArjUI.mobsBox.name):find("a red shape",1,true),"a world change redraws room rows under the selected game")
     T.check(ArjAuto.loginCommands[1]=="sbs-entry" and ArjUI.customCommands.players[1].text=="SBS","legacy SBS settings restored")
+    T.check(ArjUI.playerName=="Birch" and ArjUI.initialDataRequested and count("sbs-entry")==0,
+      "a world change keeps the entered character and replays no login commands")
     status("Birch")
     T.check(count("sbs-entry")==0,"changing the world mid-entry never replays login commands")
     expandAlias("ui game newduris")
-    status("Birch")
+    -- A fresh entry schedules the background clock query behind the pager.
+    roster(); selectCharacter("Birch")
     ArjUI:watchSpellCommand("spells")
     feedTriggers("1st CIRCLE:\nmagic missile\n[Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/2)]\n")
     timeBeforePager=count("time")

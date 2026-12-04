@@ -1225,6 +1225,13 @@ function ArjMapper:processRoom(roomData)
     end
 end
 
+function ArjMapper:reloadZone()
+    local zoneId = self.state.currentZone
+    if not zoneId or self.state.inWilderness then return end
+    self:showZoneMap()
+    self:fetchZoneData(zoneId, function() self:showZoneMap() end)
+end
+
 function ArjMapper:processWildernessMap(mapData)
     if not self.state.enabled then return end
     self:updateWildernessMap(mapData)
