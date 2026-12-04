@@ -1558,6 +1558,12 @@ function ArjUI:gameStatus()
     self.game or "unknown", self.gameMode, self.gameReason, self.webOrigin or "unavailable")
 end
 
+-- An unresolved world leaves its features idle without any other sign.
+function ArjUI:noteUnknownGame()
+  if self.game or not select(3,getConnectionInfo()) then return end
+  self:note("<yellow>[ArjUI] Unrecognized game host. Type <white>ui game sbs<yellow> or <white>ui game newduris<yellow> to enable zone maps and wiki links.")
+end
+
 function ArjUI:gameCommand(mode)
   if mode and mode~="" then
     if mode~="auto" and not gameOrigins[mode] then
@@ -2128,6 +2134,7 @@ function ArjUI:init()
     self.console:cecho("<dim_gray>  Created by Arjin / Arjinius<reset>\n")
     self.console:cecho("<gold>═══════════════════════════════<reset>\n\n")
   end
+  self:noteUnknownGame()
 end
 
 function ArjUI:layout()
@@ -2984,6 +2991,7 @@ function ArjUI:registerGMCPHandlers()
   h = registerAnonymousEventHandler("sysConnectionEvent", function()
     self:resolveGame()
     self:endSession()
+    self:noteUnknownGame()
   end)
   table.insert(self.eventHandlers, h)
   h = registerAnonymousEventHandler("sysProtocolDisabled", function(_, protocol)

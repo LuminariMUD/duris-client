@@ -12,6 +12,7 @@ T.steps({
     raiseEvent("sysConnectionEvent")
     room(9001)
     T.check(ArjUI.gameMode=="auto" and not ArjUI.game,"unknown hostname stays unresolved")
+    T.check(T.lines("ArjUI_Console"):find("Type ui game sbs or ui game newduris",1,true),"unknown host names the selection command")
     T.check(ArjUI.state.room=="Gate" and not next(ArjMapper.requests or {}),"room works without website")
   end,actions=links},
   {name="sbs",run=function()
