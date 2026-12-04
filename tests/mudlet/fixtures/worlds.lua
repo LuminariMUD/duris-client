@@ -18,6 +18,7 @@ T.steps({
     T.check(#opened==0,"unresolved wiki buttons stay idle")
     host="MUD.DURIS.SBS."
     raiseEvent("sysConnectionEvent")
+    T.emit("Char.Status",{name="Birch",level=30,class="Warrior",race="Human"})
     room(9001)
   end,wait=.6,verify=function()
     T.check(ArjUI.game=="sbs" and ArjMapper.state.zoneData[9001].nodes[1].name=="Bronze Gate","SBS graph via normalized host")
@@ -26,11 +27,14 @@ T.steps({
     T.check(opened[1]=="https://duris.sbs/wiki/map" and opened[2]=="https://duris.sbs/wiki/zones/9001","SBS wiki destinations")
     room(9002)
     T.check(ArjMapper.requests[9002],"SBS download is outstanding")
+    room(9001)
+    ArjUI.damage.session=75
     expandAlias("ui game newduris")
     T.check(not next(ArjMapper.state.zoneData) and not ArjMapper.requests[9002],"old cache and request retired")
-    room(9001)
+    T.check(ArjUI.playerName=="Birch" and ArjUI.state.charLevel==30 and ArjUI.state.room=="Gate"
+      and ArjUI.initialDataRequested and ArjUI.damage.session==75,"override keeps the connected character")
   end,wait=1.3,verify=function()
-    T.check(ArjMapper.state.zoneData[9001].nodes[1].name=="New Duris Gate" and not ArjMapper.state.zoneData[9002],"overlapping zone and late download isolated")
+    T.check(ArjMapper.state.zoneData[9001].nodes[1].name=="New Duris Gate" and not ArjMapper.state.zoneData[9002],"current zone reloads from the selected world; overlapping zone and late download isolated")
   end,actions=links},
   {name="auto-again",run=function()
     T.check(opened[3]=="https://www.newduris.com/wiki/map" and opened[4]=="https://www.newduris.com/wiki/zones/9001","New Duris wiki destinations")

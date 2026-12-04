@@ -1545,6 +1545,8 @@ function ArjUI:resolveGame()
   local changed = self.game ~= game
   self.game, self.webOrigin = game, gameOrigins[game]
   if changed and ArjMapper then
+    -- Another world can reuse a zone number: drop its graphs and downloads.
+    for _,request in pairs(ArjMapper.requests or {}) do request.finish() end
     ArjMapper.state.zoneData = {}
     ArjMapper.state.lastZoneId = nil
   end
@@ -1564,7 +1566,8 @@ function ArjUI:gameCommand(mode)
     end
     self.gameMode=mode
     self:saveSettings()
-    if self:resolveGame() then self:endSession() end
+    -- The socket and its character are unchanged; only the map source moves.
+    if self:resolveGame() and ArjMapper then ArjMapper:reloadZone() end
   end
   self:note(self:gameStatus())
 end
