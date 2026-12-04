@@ -30,12 +30,16 @@ T.steps({
   end},
   {name="preparation",run=function() end,wait=.45,verify=function()
     T.check(ArjUI.state.spellCommand=="memorize" and ArjUI.state.spellOutput[1]:find("You can memorize",1,true),"typed preparation reply captured")
+  end,actions=function() return {T.click(ArjUI.spellTabs.spells)} end},
+  {name="rendered-catalog",run=function() end,wait=.45,verify=function()
+    local catalog=lines(ArjUI.spellsBox)
+    T.check(catalog:find("magic missile",1,true) and catalog:find("globe of invulnerability",1,true),"native SPELLS click renders the first and last catalog pages")
   end},
   {name="manual-pager",run=function()
     T.originalSend("spells",false)
   end,wait=.4,verify=function()
     T.check(ArjUI.spellCapture and ArjUI.spellCapture.waiting,"manual catalog leaves pager in player control")
-    T.originalSend("",false)
+    expandAlias("",false)
   end},
   {name="gear",run=function()
     T.check(not ArjUI.spellCapture and ArjUI.state.spellList[#ArjUI.state.spellList]:find("globe of invulnerability",1,true),"manual reply finished")
@@ -75,6 +79,10 @@ T.steps({
     T.check(ArjUI.damage.session==13 and ArjUI:damageSourceLabel():find("partial",1,true),"Rust displayed damage labeled partial")
     T.emit("Combat.Update",yajl.to_value('{"target":null}'))
     T.check(not ArjUI.state.target and ArjUI.state.iAmTank and ArjUI.state.tank==ArjUI.playerName,"combat end restores own tank bar")
+    feedTriggers("< E: training EP: sta EC: excellent> \n")
+    T.check(ArjUI.state.target=="training" and ArjUI.state.targetHpPct==100,"live dummy enemy-only prompt fills the target")
+    feedTriggers("<> \n")
+    T.check(not ArjUI.state.target,"empty idle prompt clears the text-owned enemy")
     T.emit("Ship.Contacts",{contacts={{id="**",name="Hidden",bearing=40,you_targeting=true}}})
     T.emit("Ship.Info",{id="**",name="Voyager"})
     T.emit("Room.Info",{num=2007,name="Deck",zone=20})

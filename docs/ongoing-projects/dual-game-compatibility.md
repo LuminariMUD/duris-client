@@ -1,15 +1,35 @@
 # One Mudlet package for duris.sbs and New Duris
 
-Compatibility assessment, 2026-12-02. Client 2.14.0.
+Assessment baseline: client 2.14.0, 2026-12-02. Implementation: client 2.17.1, 2026-12-04.
 
 **Keep one package. Add one profile setting for the game, default it to automatic, and continue deciding protocol features from what the connection actually supplies.** Both servers send the 11 gameplay GMCP packages the client already consumes. The work that matters is choosing the right world's maps and links, recognizing when a character leaves play, adapting the spell panel, and preventing commands from using ambiguous targets or the wrong game's saved settings. New Duris can support a useful client entirely through client changes. Exact SBS damage accounting, scoped item actions and a continuous preparation timer would require more information from the Rust server.
 
 ## Implementation handoff
 
-- The assessment is in [PR #61](https://github.com/LuminariMUD/duris-client/pull/61). The first implementation branch is `branch/dual-game-world-selection` in the dedicated `durisclient-dual-game-compatibility` worktree.
-- Character lifetime and saved actions are open in [PR #64](https://github.com/LuminariMUD/duris-client/pull/64). Work on the spell, targeting, combat and text panels follows on `branch/dual-game-panel-compatibility`. Captured a real Rust sorcerer's catalog, preparation reply and reconnect packets in an isolated world at the pinned server revision. The Rust room-refresh and affect-timer harnesses passed.
-- Map implementation is [PR #62](https://github.com/LuminariMUD/duris-client/pull/62), stacked on #61. Character lifecycle and command isolation are implemented on `branch/dual-game-character-session`. The Mudlet 5.0.1 `game-session` scenario passed 18 assertions including same-name re-entry, world-specific files, canceled timers and suppressed Rust reroll. The map suite initially exposed a screenshot timing dependency in the existing cast scenario. The corrected cast fixture passed separately on the world-selection branch.
-- World selection, both wiki links and map isolation are implemented on the first runtime branch. The `worlds` and `maps` scenarios passed on Mudlet 5.0.1. The world fixture exercised real clicks, both map origins, an overlapping zone and an outstanding download. Character lifecycle, command isolation, panel differences, Rust wire records and final qualification follow in dependent PRs. The existing SBS fixtures remain the regression baseline.
+The implementation is in the dedicated WSL worktree
+`/home/aiwithapex/projects/durisclient-dual-game-compatibility`. Review the
+stack in this order. Each branch targets the one above it.
+
+| PR | Branch | Change |
+| --- | --- | --- |
+| [#61](https://github.com/LuminariMUD/duris-client/pull/61) | `branch/dual-game-compatibility-plan` | Original assessment against the C and Rust checkouts |
+| [#62](https://github.com/LuminariMUD/duris-client/pull/62) | `branch/dual-game-world-selection` | Hostname detection, saved override, two wiki buttons, per-world zone cache and request retirement |
+| [#64](https://github.com/LuminariMUD/duris-client/pull/64) | `branch/dual-game-character-session` | Roster and re-entry detection, once-per-entry commands, separate gameplay settings and private send windows |
+| [#66](https://github.com/LuminariMUD/duris-client/pull/66) | `branch/dual-game-panel-compatibility` | Spell reports and paging, target actions, clock and combat text, ships, scans and captured Rust wire replay |
+| [#69](https://github.com/LuminariMUD/duris-client/pull/69) | `branch/dual-game-qualification` | Live enemy-only prompts, minimum-version paging, stream withdrawal, cross-version and live qualification |
+
+The final package on #69 includes all preceding changes. Run `ui game` or
+`ui debug` to inspect the selection. Production hostnames resolve in
+`auto` mode. Proxies and private copies use an explicit `sbs` or `newduris`
+override. The implementation uses the host and the player's choice for
+geography. A greeting alone cannot establish which external wiki owns a
+private world. Protocol versions and optional data continue to be negotiated
+or observed independently on each socket.
+
+The sections below preserve the original source comparison and acceptance
+criteria. The [qualification record](#qualification-record) gives the observed
+outcomes and remaining external limitation. Follow the ordinary master release
+workflow after review. The PR branches have no manual release tags.
 
 ## What was checked
 
@@ -102,13 +122,32 @@ The Rust hull-layout source confirms why the original dock routes diverge. A slo
 
 The first shippable milestone is one package that selects the right world, presents reliable shared panels and retires old actions on every switch. If the two server teams later want equal precision, the highest-value Rust additions are viewer-valid room selectors, explicit session/body boundaries and attributable hit events. Owner item snapshots and preparation updates would then restore the corresponding SBS interactions without duplicating client panels.
 
-### Qualification in progress
+## Qualification record
 
-The Rust panel branch now includes the real gateway wire fixture, both forms
-of paging, commands typed by the player, a non-caster reply, gear, time,
-target safety, combat, scan and unkeyed ships. The 33-assertion wire scenario
-passed on Mudlet 5.0.1. Both live test accounts authenticated over TLS, with
-shared panels populated, the correct world detected, and walking/return
-observed. A public SBS wiki HTTPS request reset before the HTTP response.
-Remaining work includes live character re-entry, chat, safe dummy combat,
-wiki-button evidence, a separate 4.19.1 portable-profile check and final CI.
+The package code under review is 2.17.1. The durable test inputs live in
+[the fixture directory](../../tests/mudlet/fixtures/README.md). The Rust
+records came from the native gateway and an isolated SpacetimeDB game at the
+revisions above. The room-refresh and affect-timer server harnesses passed.
+The replay uses the genuine sorcerer catalog, equipment, inventory, time and
+GMCP bootstrap; supplementary edge cases are identified in the provenance.
+
+| Gate | Observed outcome |
+| --- | --- |
+| Host and maps | Both live Mudlet profiles identified their game from the hostname. Actual clicks resolved both the world-map URL and current-zone URL on each game's web origin. New Duris downloaded and rendered its live zone graph. The SBS HTTPS origin reset before an HTTP response from this workstation; its correct link destinations, error handling and the SBS graph contract were checked independently. |
+| Live gameplay | Separate TLS profiles connected to `mud.duris.sbs:7778` and `mud.newduris.com:4501`. Plain New Duris port 4500 also recognized the account. Both games populated character and room data, supported a short walk and return, gear and spell panels, a manual time request, a room chat round trip, and combat against an existing non-retaliating training dummy. Both retired the character at rent and accepted same-character re-entry. The SBS sender-echo setting was restored. |
+| Protocol differences | Rust emitted an enemy-only prompt during dummy combat. The target bar consumes either role independently and keeps exact percentages when available. The live Rust withdrawal message was `GMCP off. No game data will be sent over GMCP.` while the inspected source also contains `GMCP data streaming disabled.` Both forms retire protocol-dependent commands and rows. A captured Rust catalog spans both sides of a native pager; the new wire test checks the rendered first and last pages. A blank Lua `send` did not advance the minimum-version pager, so the package uses a native blank `expandAlias` for a panel-owned continuation. |
+| Cross-world state | `worlds` uses actual wiki-button clicks, an unrecognized host and two different zone graphs with the same ID. `game-session` exercises entry, repeated status, invalidated room/ship/group actions, timers, gameplay files and private contacts. SBS versioned streams continue through `protocol-wire`. |
+| Runtime environments | The reference is the checksum-verified Mudlet 5.0.1 AppImage. The live workstation also ran 5.1.2. Its first-run settings tour can cover the map; the automated profile acknowledges that tour before testing native pointer actions. The minimum runtime was built from the upstream `Mudlet-4.19.1` tag (`f5516c367ab0`) in an isolated Qt 5 container and ran in its own portable profile. |
+
+For a future change, start with `worlds`, `game-session`, `newduris-wire` and
+`protocol-wire`, then run the full registered suite and inspect screenshots.
+The live-account credentials and captured live sessions are excluded from the
+repository. The [runtime log](mudlet-local-testing.md) records run identifiers.
+
+The external item to recheck is SBS zone-map HTTPS delivery. On a connected
+SBS profile, use `mapper status`, `mapper reload` and `look` in an indoor
+zone. The expected result is a graph from the SBS origin with the current room
+highlighted. An unavailable graph keeps room/exits functional and cannot
+select the other world's map. Exact Rust personal damage, scoped owner-item
+actions, richer ship facts and a continuous preparation stream remain limited
+by what its server emits. They are identified separately in the assessment.

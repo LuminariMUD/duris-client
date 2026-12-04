@@ -171,15 +171,19 @@ function ArjAuto:kill()
   self.handlers = {}
 end
 
-function ArjAuto:resetSession()
+function ArjAuto:cancelActions()
   for id in pairs(self.pendingTimers or {}) do killTimer(id) end
   for _, id in pairs(self.timers or {}) do killTimer(id) end
   self.pendingTimers, self.timers = {}, {}
   self.rescueLocked, self.fleeStabArmed, self.contactsWanted = false, false, false
+  self.rebash = {generic=false, target=false, inLag=false}
+end
+
+function ArjAuto:resetSession()
+  self:cancelActions()
   self.idString=nil
   self.epic={completed={},canReport=false}
   self.roll={score=0,count=0,best=0}
-  self.rebash = {generic=false, target=false, inLag=false}
   self.split = { bids = {}, dice = {}, pending = 0, caught = 0, result = 0, spend = false }
 end
 

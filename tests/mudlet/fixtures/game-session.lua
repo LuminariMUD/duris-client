@@ -1,4 +1,5 @@
 local T=DurisTest
+local timeBeforePager
 local function status(name) T.emit("Char.Status",{name=name,level=12}) end
 local function room(n)
   T.emit("Room.Info",{num=n,zone=9001,name="Room "..n,area="Shared number",exits={}})
@@ -62,7 +63,11 @@ T.steps({
     roster(); selectCharacter("Birch")
     room(90010)
     T.emit("Room.Info",{num=90010,npcs={{name="wolf",keyword="wolf"}},players={{name="Axe"}}})
-    feedTriggers("GMCP data streaming disabled.\n")
+    T.emit("Group.Status",{members={{name="Old ally"}},size=1})
+    T.emit("Ship.Contacts",{contacts={{id="AA",bearing=10,you_targeting=true}}})
+    ArjAuto:startTimer("contacts",3,"stale-action")
+    feedTriggers("GMCP off. No game data will be sent over GMCP.\n")
+    T.check(#ArjUI.state.group==0 and not ArjAuto:targetContact() and not next(ArjAuto.timers),"stream withdrawal retires group and ship actions")
     T.check(#ArjUI.state.npcs==0 and #ArjUI.state.players==0,"in-game GMCP toggle invalidates room targets")
     T.emit("Room.Info",{num=90010,npcs={{name="a red shape",keyword=""}}})
     T.check(T.lines(ArjUI.mobsBox.name):find("a red shape",1,true),"New Duris lists a masked NPC")
@@ -71,8 +76,17 @@ T.steps({
     T.check(ArjAuto.loginCommands[1]=="sbs-entry" and ArjUI.customCommands.players[1].text=="SBS","legacy SBS settings restored")
     T.check(ArjUI.playerName=="Birch" and ArjUI.initialDataRequested and count("sbs-entry")==0,
       "a world change keeps the entered character and replays no login commands")
+    status("Birch")
+    T.check(count("sbs-entry")==0,"changing the world mid-entry never replays login commands")
+    expandAlias("ui game newduris")
+    -- A fresh entry schedules the background clock query behind the pager.
+    roster(); selectCharacter("Birch")
+    ArjUI:watchSpellCommand("spells")
+    feedTriggers("1st CIRCLE:\nmagic missile\n[Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/2)]\n")
+    timeBeforePager=count("time")
   end,wait=1.3,verify=function()
     T.check(count("stale-action")==0,"delayed and repeating sends canceled")
+    T.check(ArjUI.spellCapture.waiting and count("time")==timeBeforePager,"background clock leaves the player-owned pager alone")
   end},
   {name="uninstall",run=function()
     uninstallPackage("Arjinius Client")

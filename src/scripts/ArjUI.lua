@@ -1066,6 +1066,7 @@ function ArjUI:onDurisCapabilities()
   local caps = gmcp and gmcp.Duris and gmcp.Duris.Capabilities
   if type(caps)~="table" or caps.version~=1 then return end
   local before=self.protocolActive or {}
+  if caps.enabled==false and next(before) then self:retireProtocolActions() end
   self.protocolActive={}
   if caps.enabled==true then
     for _,name in ipairs(type(caps.active)=="table" and caps.active or {}) do self.protocolActive[name]=true end
@@ -1736,8 +1737,8 @@ function ArjUI:init()
   ]])
   self.globeBtn:echo("<center>🌐</center>")
   self.globeBtn:setClickCallback(function() if self.webOrigin then openUrl(self.webOrigin.."/wiki/map") end end)
-  self.globeBtn:setOnEnter(function() self.globeBtn:setCursor("PointingHand") end)
-  self.globeBtn:setOnLeave(function() self.globeBtn:setCursor("Arrow") end)
+  self.globeBtn:setOnEnter(function() if self.globeBtn then self.globeBtn:setCursor("PointingHand") end end)
+  self.globeBtn:setOnLeave(function() if self.globeBtn then self.globeBtn:setCursor("Arrow") end end)
   
   -- Area label (next to globe)
   self.areaLabel = Geyser.Label:new({ name = "ArjUI_AreaLabel", x = "16%", y = 1, width = "81%", height = 18 }, self.mapSection)
@@ -1747,9 +1748,11 @@ function ArjUI:init()
     if self.webOrigin and self.state.zoneId then openUrl(self.webOrigin.."/wiki/zones/"..tostring(self.state.zoneId)) end
   end)
   self.areaLabel:setOnEnter(function()
-    if self.state.zoneId then styleSafe(self.areaLabel, self.styles.areaNameHover); self.areaLabel:setCursor("PointingHand") end
+    if self.areaLabel and self.state.zoneId then styleSafe(self.areaLabel, self.styles.areaNameHover); self.areaLabel:setCursor("PointingHand") end
   end)
-  self.areaLabel:setOnLeave(function() styleSafe(self.areaLabel, self.styles.areaName); self.areaLabel:setCursor("Arrow") end)
+  self.areaLabel:setOnLeave(function()
+    if self.areaLabel then styleSafe(self.areaLabel, self.styles.areaName); self.areaLabel:setCursor("Arrow") end
+  end)
 
   -- Map - below globe and area label (with clipping to prevent overflow)
   self.mapWrap = makePanel(self.mapSection, "ArjUI_MapWrap", "3%", 22, "94%", "100%-44px", self.styles.panel)
@@ -3060,7 +3063,7 @@ function ArjUI:registerGMCPHandlers()
       self:resetExpTracker()
       self:renderTNLBar()
       if self.activeTab == "stats" then self:renderStats() end
-      self:clearRoomTargets()
+      self:retireProtocolActions()
       self:renderInventory(); self:renderEq(); self:renderDamage()
     end
   end)
@@ -3243,17 +3246,46 @@ function ArjUI:registerGMCPHandlers()
     ArjUI.timeQuerySilent = ArjUI.timeQuerySilent and ArjUI.game=="newduris" and "est" or false
   end)
   
-  -- Rust prompt flags can omit either enemy field or the tank posture.
-  self:addRuntimeTrigger("^<[^>]*? T: (.+?)(?: TP: (\\w+))? TC: (.+?)(?: E: [^>]+)?>", function()
+  -- Rust can omit either role or its posture. Parse optional fields in Lua
+  -- so Mudlet 4.x receives only a complete prompt from its regex engine.
+  local function role(part,prefix)
+    if not part then return end
+    local who,cond=part:match("^(.-) "..prefix.."C:%s*(.+)$")
+    if not who then return end
+    local name,pos=who:match("^(.-) "..prefix.."P:%s*(%w+)%s*$")
+    return trim(name or who),pos,trim(cond)
+  end
+  self:addRuntimeTrigger("^<[^>]*>\\s*$", function()
     if self.game~="newduris" or self.combatRevision or self:atAccountMenu() then return end
-    self.state.assistTarget=nil
-    self:setTankInfo({name=trim(matches[2]),position=matches[3]~="" and matches[3] or nil,condition=trim(matches[4])},true)
-    self:renderTank()
+    local body=(matches[1] or ""):match("^<(.-)>%s*$")
+    if not body then return end
+    local s=self.state
+    local tank,pos,cond=role(body:match(" T: (.-) E: ") or body:match(" T: (.*)$"),"T")
+    if tank then
+      s.assistTarget=nil
+      self:setTankInfo({name=tank,position=pos,condition=cond},true)
+      self:renderTank()
+    end
+    local enemy,enemyPos,enemyCond=role(body:match(" E: (.*)$"),"E")
+    if enemy then
+      s.target,s.targetPos,s.targetCond=enemy,enemyPos,enemyCond
+      if s.exactEnemy~=enemy then
+        s.exactEnemy=nil
+        s.targetHpPct=self:conditionToPercent(enemyCond)
+        s.promptEnemy=true
+      end
+      self:renderTarget()
+    elseif body:match("^%s*$") and s.promptEnemy and not s.fighting then
+      s.target,s.targetCond,s.targetPos,s.promptEnemy=nil,nil,nil,nil
+      s.targetHpPct,s.targetBleeding=100,false
+      self:endFight()
+      self:renderTarget()
+    end
   end)
   -- Trigger to parse combat prompt line for tank, target, and positions
   -- Format: < T: Seveiwyn TP: sta TC: excellent E: wolf EP: sta EC: small wounds>
   self.combatPromptTrigger = self:addRuntimeTrigger("^< T: (.+?) TP: (\\w+) TC: (.+?) E: (.+?) EP: (\\w+) EC: ([^>]+)>", function()
-    if ArjUI.combatRevision then return end
+    if ArjUI.combatRevision or self.game=="newduris" or self:atAccountMenu() then return end
     local tankName = matches[2]:gsub("%s+$", "")  -- trim trailing space
     local tankPos = matches[3]
     local tankCond = matches[4]:gsub("%s+$", "")  -- trim trailing space
@@ -3263,17 +3295,15 @@ function ArjUI:registerGMCPHandlers()
     
     -- Combat roles supersede a previous manual assist selection.
     ArjUI.state.assistTarget = nil
-    if self.game~="newduris" then
-      ArjUI:setTankInfo({name=tankName, position=tankPos, condition=tankCond}, true)
-      ArjUI:renderTank()
-    end
+    ArjUI:setTankInfo({name=tankName, position=tankPos, condition=tankCond}, true)
+    ArjUI:renderTank()
     
     -- Update target info (E: is the enemy)
     if enemyName and enemyName ~= "" then
       ArjUI.state.target = enemyName
       ArjUI.state.targetPos = enemyPos
       ArjUI.state.targetCond = enemyCond
-      if ArjUI.state.exactEnemy~=enemyName then ArjUI.state.targetHpPct = ArjUI:conditionToPercent(enemyCond) end
+      ArjUI.state.targetHpPct = ArjUI:conditionToPercent(enemyCond)
       ArjUI:renderTarget()
     end
   end)
@@ -3297,6 +3327,8 @@ function ArjUI:onLoginDetected()
     -- Clear ownership before send(), so our native send event cannot cancel us.
     self.timeQueryTimer = nil
     if (self.protocolActive or {})["Duris.Time"] then return end
+    -- A pager consumes the next command as its answer. Leave it to the player.
+    if self.state.capturing or (self.spellCapture and self.spellCapture.deadline>getEpoch()) then return end
     send("time", false)
     -- send() raises sysDataSendRequest synchronously; arm gagging afterward.
     self.timeQuerySilent = true
@@ -3401,11 +3433,17 @@ function ArjUI:onCharVitals()
   if self.activeTab == "stats" then self:renderStats() end
 end
 
-function ArjUI:clearRoomTargets()
-  self.state.npcs,self.state.players={},{}
-  self.state.exactEnemy=nil
-  self:invalidateRoomMenu()
-  self:renderMobs(); self:renderPlayers()
+function ArjUI:retireProtocolActions()
+  if self.currentMenu then self:disposeWidget(self.currentMenu); self.currentMenu=nil end
+  local s=self.state
+  s.npcs,s.players,s.items,s.group={},{},{},{}
+  s.groupSize,s.groupMax=0,0
+  s.target,s.exactEnemy,s.promptEnemy,s.assistTarget,s.fighting=nil,nil,nil,nil,nil
+  s.tank,s.tankCond,s.tankHpPct,s.iAmTank=nil,nil,nil,true
+  self:resetShip()
+  if ArjAuto then ArjAuto:cancelActions() end
+  self:renderMobs(); self:renderPlayers(); self:renderItems()
+  self:requestGroupPaint(); self:renderTarget(); self:renderTank(); self:renderShipIfActive()
 end
 
 function ArjUI:onRoomInfo()
@@ -3488,6 +3526,7 @@ function ArjUI:onCombatUpdate()
   -- Mudlet decodes JSON null as a truthy sentinel, not Lua nil.
   if type(c.target) == "table" then
     local t = c.target
+    self.state.promptEnemy=nil
     self.state.target = t.name or "Unknown"
     self.state.exactEnemy = self.game=="newduris" and toNum(t.healthPercent) and self.state.target or nil
     self.state.targetHpPct = toNum(pick(t, "healthPercent", "hpPercent", "hp_pct")) or self.state.targetHpPct
@@ -3508,7 +3547,7 @@ function ArjUI:onCombatUpdate()
       self._targetClearTimer = nil
     end
   elseif c.target ~= nil then
-    self.state.target,self.state.exactEnemy = nil,nil
+    self.state.target,self.state.exactEnemy,self.state.promptEnemy = nil,nil,nil
     self.state.targetHpPct = 100
     self.state.targetCond, self.state.targetPos, self.state.targetBleeding = nil, nil, false
     self.state.fighting, self.state.tank, self.state.tankCond, self.state.tankHpPct = nil, nil, nil, nil
@@ -3930,6 +3969,11 @@ function ArjUI:renderMobs()
     end
   end
 
+  if self.game=="newduris" then
+    for _,p in ipairs(self.state.players or {}) do
+      keywordOwners[normalizeTargetName(p.name or ""):lower()]=false
+    end
+  end
   for _, group in ipairs(order) do
     local coloredDisplay = durisToDecho(group.coloredName)
     local tag = ""
@@ -4000,7 +4044,7 @@ function ArjUI:renderPlayers()
   local seen={}
   if self.game=="newduris" then
     for _,p in ipairs(players) do
-      local key=stripColors(p.name or ""):lower()
+      local key=normalizeTargetName(p.name or ""):lower()
       seen[key]=(seen[key] or 0)+1
     end
     for _,npc in ipairs(self.state.npcs or {}) do
@@ -4669,7 +4713,7 @@ function ArjUI:watchSpellCommand(command)
   if request and request.waiting then
     -- The player owns this pager. Return shows the next page; any other input
     -- quits or reorders it (show_string in src/net/modify.c).
-    if tostring(command or "")=="" then request.waiting, request.deadline = nil, getEpoch()+8
+    if tostring(command or ""):match("^%s*$") then request.waiting, request.deadline = nil, getEpoch()+8
     else self.spellCapture = nil; self:renderSpells() end
     return -- The pager consumes this input; it never runs as a command.
   end
@@ -4744,7 +4788,8 @@ function ArjUI:captureSpellLine(text)
     else
       request.deadline = getEpoch()+8
       deleteLine()
-      send("", false)
+      -- A real blank command reaches the pager on Mudlet 4.19.1 as well.
+      expandAlias("", false)
     end
     return
   end
@@ -4763,7 +4808,8 @@ function ArjUI:captureSpellLine(text)
       if s.nonCaster then s.spellCommand,s.spellOutput=nil,nil end
     elseif request.command~="spells" then
       s.spellOutput=lines
-      if self.game=="newduris" then s.spellCommand=request.command end
+      if self.game=="newduris" and (lines[1]:match("^You can ") or lines[1]:match("^You currently have ")
+          or lines[1]:match("^You have memorized ") or lines[1]:match("^You are currently ")) then s.spellCommand=request.command end
     end
     self:renderSpells()
     return
@@ -5290,9 +5336,9 @@ function ArjUI:setupDamageTracker()
       ArjUI:addDamage(tonumber(n), "text")
     end
   end)
-  addTrigger(self, "^GMCP data streaming disabled\\.$", function()
+  addTrigger(self, "^(?:GMCP data streaming disabled\\.|GMCP off\\. No game data will be sent over GMCP\\.)$", function()
     ArjUI.damage.gmcpAvailable, ArjUI.damage.source = false, nil
-    ArjUI:clearRoomTargets()
+    ArjUI:retireProtocolActions()
   end)
   addTrigger(self, "^You receive your share of experience\\.$", function() ArjUI:endFight() end)
   addTrigger(self, "^.+ is dead! R\\.I\\.P\\.$", function() ArjUI:endFight() end)
@@ -5386,7 +5432,8 @@ function ArjUI:setupScanFormatter()
   local function scanRow()
     if not (ArjUI.settings and ArjUI.settings.scanFormat) then return end
     local who, dist = matches[2], matches[3]
-    local dir = (matches[4] and matches[4] ~= "") and matches[4] or matches[5]
+    local bearing=matches[4] or ""
+    local dir=bearing:match("^to your (%a+)$") or bearing:match("^(%a+)")
     local d = scanDistance[dist]
     local short = scanDirShort[dir or ""]
     if not d or not short then return end
@@ -5406,7 +5453,7 @@ function ArjUI:setupScanFormatter()
     if ArjUI.scanTimer then pcall(function() killTimer(ArjUI.scanTimer) end) end
     ArjUI.scanTimer = tempTimer(0.4, function() if ArjUI then ArjUI:summarizeScan() end end)
   end
-  local range="(close by|not far off|a brief walk away|rather far off|in the distance|almost out of sight) (?:to your (north|south|east|west|northeast|northwest|southeast|southwest)|(above|below)(?: you)?)\\.?$"
+  local range="(close by|not far off|a brief walk away|rather far off|in the distance|almost out of sight) (to your (?:north|south|east|west|northeast|northwest|southeast|southwest)|(?:above|below)(?: you)?)\\.?$"
   addTrigger(self, "^(.+) who is "..range, scanRow)
   addTrigger(self, "^You see (.+?) "..range, function()
     local figure=matches[2]:lower()

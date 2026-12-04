@@ -1,4 +1,5 @@
 local T=DurisTest
+local beforeInterfaceClick
 ArjUI.initialDataRequested=true
 local hunter={vnum=80100,keyword="bullywug",name="an elder bullywug hunter",
  colored_name="&+gan elder bully&+Lwug&+g hunter&N",target="3.bullywug",fighting="you"}
@@ -126,8 +127,11 @@ T.steps({
     "opening SPELLS shows INTERFACE and learns the command from the read-only list")
   T.check(ArjUI.spellTabs.interface:get_x()<ArjUI.spellTabs.spells:get_x(),"INTERFACE is the first spell subtab")
   -- A caster's list overflows the default 40-line page; the capture continues it.
+  local nativeAlias,answer,echoed=expandAlias
+  expandAlias=function(cmd,echo) answer,echoed=cmd,echo; return nativeAlias(cmd,echo) end
   feedTriggers("\27[36m>====[ VisualTester | Druid | Max Circle 5 ]====<\27[0m\n\n1st CIRCLE:\ncure light\n\n[Return to continue, (q)uit, (r)efresh, (b)ack, or page number (1/2)]\n")
-  T.check(T.commands[#T.commands].command=="" and T.commands[#T.commands].echo==false and ArjUI.spellCapture,
+  expandAlias=nativeAlias
+  T.check(answer=="" and echoed==false and ArjUI.spellCapture,
     "pager continued without echo while the list is captured")
   feedTriggers("\n2nd CIRCLE:\nbarkskin\n\ncommune is your spell interface\nSee: spells <class or specialization> | spells info <spell name>\n")
   T.check(ArjUI.state.spellCommand=="commune" and not ArjUI.spellCapture,"paged catalog completed with server-selected command")
@@ -135,12 +139,13 @@ T.steps({
   T.check(list:find("barkskin",1,true) and not list:find("Return to continue",1,true),"pager prompt kept out of the list")
   T.check(T.lines("ArjUI_SpellsBox"):find("Click INTERFACE to run commune",1,true),"opening never runs the preparation command")
  end,actions=function()
+  beforeInterfaceClick=#T.commands
   local click=T.click(ArjUI.spellTabs.interface)
   click.button=3
   return {click}
  end},
  {name="spell-interface-right-click",run=function()
-  T.check(T.commands[#T.commands].command=="" and not ArjUI.spellCapture,
+  T.check(#T.commands==beforeInterfaceClick and not ArjUI.spellCapture,
     "right-click cannot run the preparation command")
  end,actions=function() return {T.click(ArjUI.spellTabs.interface)} end},
  {name="spell-interface",run=function()
