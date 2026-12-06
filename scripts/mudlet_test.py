@@ -93,7 +93,7 @@ def acknowledgment(path, run_id, scenario):
 
 def doctor(mudlet="mudlet"):
     names = [mudlet, "python3", "luac5.1", "xvfb-run", "Xvfb", "xauth",
-             "openbox", "xdotool", "import", "fc-match"]
+             "openbox", "xdotool", "import", "convert", "fc-match"]
     paths = {name: shutil.which(name) for name in names}
     missing = [name for name, path in paths.items() if path is None]
     if missing:
@@ -209,6 +209,9 @@ def verify_wrap_screenshots(run, result):
     """Check actual painted cells; a buffer wrap width cannot detect a clipped glyph."""
     left, right = bytes((23, 145, 201)), bytes((211, 83, 197))
     cases = json.loads((run / "wrap-metrics.json").read_text())["cases"]
+    expected = [(size, stamped) for stamped in (False, True) for size in range(7, 25)]
+    if [(case["size"], case["stamped"]) for case in cases] != expected:
+        raise ValueError("Wrap survey must capture every size from 7 to 24 with timestamps off and on")
     for step, case in enumerate(cases, 1):
         clock = "on" if case["stamped"] else "off"
         image = run / f'{step:02d}-size-{case["size"]:02d}-{clock}.png'

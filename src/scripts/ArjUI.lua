@@ -487,13 +487,22 @@ function ArjUI:panelBounds(panel)
   local id=panel.def.id
   if self.maximizedPanel==id then return 0,0,w,h end
   local pw=math.min(w,math.max(panel.def.minimum[1],rect[3]*w))
-  local ph=math.min(h,math.max(panel.def.minimum[2],panel.fontMinHeight or 0,rect[4]*h))
+  local normalHeight=math.min(h,math.max(panel.def.minimum[2],rect[4]*h))
+  local ph=math.min(h,math.max(normalHeight,panel.fontMinHeight or 0))
+  if docked and panel.fontMinHeight and (id=="tank" or id=="target") then
+    local output=self.panels.output
+    if output.state.mode=="docked" then
+      -- Let larger combat fonts use spare room without taking the essential
+      -- feed's minimum. In a short viewport keep the normal combat height.
+      ph=math.min(ph,math.max(normalHeight,h-output.def.minimum[2]-h*.01))
+    end
+  end
   if id=="output" and docked and not self.maximizedPanel then
     for _,other in ipairs({"tank","target"}) do
       local lower=self.panels[other]
       if lower and lower.fontMinHeight and lower.state.mode=="docked" and not lower.state.hidden then
         local _,top=self:panelBounds(lower)
-        ph=math.min(ph,top-rect[2]*h-h*.01)
+        ph=math.max(1,math.min(ph,top-rect[2]*h-h*.01))
       end
     end
   end
@@ -604,12 +613,17 @@ function ArjUI:capturePanelGesture(panel)
   local w,h=math.max(1,self.uiRoot:get_width()),math.max(1,self.uiRoot:get_height())
   local x=frame:get_x()-self.uiRoot:get_x()
   local y=frame:get_y()-self.uiRoot:get_y()
+  local wasDocked=state.mode=="docked"
   state.mode="floating"
   state.rect={math.max(0,x/w),math.max(0,y/h),math.min(1,frame:get_width()/w),
     state.minimized and state.rect[4] or math.min(1,frame:get_height()/h)}
   self:applyPanel(panel)
-  local neighbor=self.panels[dockNeighbor[panel.def.id]]
+  local id=panel.def.id
+  local neighbor=self.panels[dockNeighbor[id]]
   if neighbor then self:applyPanel(neighbor) end
+  if wasDocked and panel.fontMinHeight and (id=="tank" or id=="target") then
+    self:applyPanel(self.panels.output)
+  end
   self:reconcilePanelViews()
 end
 

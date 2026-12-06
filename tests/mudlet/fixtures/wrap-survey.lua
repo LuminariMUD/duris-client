@@ -23,6 +23,7 @@ for _,stamped in ipairs({false,true}) do
     local oldWidth=T.wrapWidth(c.name)
     clearWindow(c.name)
     c:decho(marker("25,175,75")..string.rep("H",oldWidth-2)..marker("225,65,95").."\n")
+    local oldRow=getLines(c.name,0,getLastLineNumber(c.name)+1)[1]
     if mode=="minimum" then
       local panel=ArjUI.panels.output
       panel.state.rect={.2,.03,.01,.70}
@@ -31,6 +32,7 @@ for _,stamped in ipairs({false,true}) do
     ArjUI:setOutputFontSize(size)
     clocks(stamped)
     local kept=getLines(c.name,0,getLastLineNumber(c.name)+1)
+    T.check(oldRow and oldRow:find("H",1,true) and kept[1]==oldRow,"retained scrollback keeps its physical row")
     local oldLongest=0
     for _,row in ipairs(kept) do oldLongest=math.max(oldLongest,#row) end
     local wrap=getWindowWrap(c.name)

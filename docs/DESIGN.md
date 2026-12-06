@@ -326,7 +326,9 @@ that size and reset to inheritance. Older profiles retain each tab’s original 
 
 GROUP scales member rows and gauges together and scrolls the roster. Its default
 row height is 38 px with a 4 px gap. VITALS stacks position and preparation at
-larger sizes. TANK and TARGET reserve space for their gauges and affect lists.
+larger sizes. Docked TANK and TARGET use available space for larger gauges and
+affect lists while reserving room for GAME OUTPUT. Floating them frees that
+space immediately.
 SHIP measures wrapped bridge text at the chosen size and applies it to Details.
 Tab buttons and diagram symbols keep their navigation sizes. MAP sizes the area
 and clock, and WILDERNESS sets the text grid at normal zoom. Its font is Consolas

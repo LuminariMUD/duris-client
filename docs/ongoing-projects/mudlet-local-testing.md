@@ -1796,3 +1796,16 @@ Xvfb and offline profiles. Physical desktop DPI and Mudlet 4.19.1 were untested.
 Release comparison and selected original captures are in the local evidence
 directory `~/.local/share/duris-client-dev/panel-fonts-20261206/`. The
 [Linux guide](../LINUX_DEVELOPMENT.md#automated-offline-tests) gives the sweep command.
+
+The independent PR review reproduced a layout gap when dragging an enlarged
+docked TANK panel. The layout scenario now verifies that GAME OUTPUT grows on
+the drag and gives the space back on redock. It also checks that a compact
+workspace still fits a whole GAME OUTPUT row at size 24 with both combat panels
+set to 24. Reviewed the before/after drag captures and the editor error log in
+offline Mudlet 5.1.2.
+
+The wrap survey now requires all 36 ordered font and timestamp checkpoints and
+verifies an existing physical row survives each change. The updated survey passed
+at minimum floating width on Mudlet 5.1.2 (1280×720) and maximized on Mudlet 5.0.1
+(2732×1536 at 2×). These rechecks used disposable Linux profiles. The new font
+behavior was not run on 4.19.1, on a live server, or on a physical desktop.

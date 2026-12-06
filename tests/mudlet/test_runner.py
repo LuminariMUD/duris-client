@@ -83,6 +83,17 @@ class RunnerTests(unittest.TestCase):
         finally:
             runner.stop_process(unrelated)
 
+    def test_wrap_survey_rejects_missing_or_duplicate_checkpoints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            cases = [{"size": size, "stamped": stamped}
+                     for stamped in (False, True) for size in range(7, 25)]
+            for altered in ([], cases[:-1], cases[:-1] + [cases[0]]):
+                with self.subTest(case_count=len(altered)):
+                    runner.write_json(run / "wrap-metrics.json", {"cases": altered})
+                    with self.assertRaisesRegex(ValueError, "must capture every size"):
+                        runner.verify_wrap_screenshots(run, {"assertions": []})
+
     def test_invalid_archive_is_not_a_candidate(self):
         import zipfile
         with tempfile.TemporaryDirectory() as directory:
