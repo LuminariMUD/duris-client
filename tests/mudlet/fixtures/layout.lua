@@ -151,6 +151,30 @@ local existing={
   assert(ok,err)
   ArjUI:resetLayout()
  end},
+ {name="large-combat-drag",run=function()
+  ArjUI:resetLayout()
+  expandAlias("ui panel tank unlock")
+  expandAlias("ui font tank / buffs 24")
+  T.combatOutputHeight=ArjUI.panels.output.frame:get_height()
+ end,actions=function() return drag("tank",90,12,30,60) end},
+ {name="large-combat-floated",run=function()
+  T.check(ArjUI.panels.tank.state.mode=="floating","physical drag floats the enlarged tank panel")
+  T.check(ArjUI.panels.output.frame:get_height()>T.combatOutputHeight,"GAME OUTPUT immediately reclaims the space freed by the drag")
+  expandAlias("ui panel tank dock")
+  T.check(ArjUI.panels.output.frame:get_height()==T.combatOutputHeight,"redocking restores the space for the larger combat text")
+  expandAlias("ui font target / debuffs 24")
+  expandAlias("ui font 24")
+  ArjUI.uiRoot:resize(640,280); ArjUI:applyPanelLayout()
+  local output,tank,target=ArjUI.panels.output.frame,ArjUI.panels.tank.frame,ArjUI.panels.target.frame
+  local _,height=calcFontSize(ArjUI.console.name)
+  T.check(ArjUI.console:get_height()>=height,"at least one complete GAME OUTPUT row fits beside enlarged combat panels in a compact viewport")
+  T.check(output:get_y()+output:get_height()<=math.min(tank:get_y(),target:get_y()),"enlarged docked combat panels stay below GAME OUTPUT")
+  ArjUI:layout()
+  expandAlias("ui font reset")
+  expandAlias("ui font tank / buffs reset")
+  expandAlias("ui font target / debuffs reset")
+  ArjUI:resetLayout()
+ end},
  {name="unlocked-dashboard",run=function()
   expandAlias("ui layout unlock")
   T.layoutHp=ArjUI.state.hp
@@ -282,7 +306,9 @@ local existing={
  end,actions=function()
   local menu=ArjUI.currentMenu
   local entries=menu.windowList[menu.name.."_entries"]
-  local item=entries.windowList[menu.name.."_2"]
+  local item
+  for _,entry in pairs(entries.windowList) do if entry.message=="ROOM" then item=entry end end
+  assert(item,"ROOM recovery entry")
   return {{type="click",x=menu:get_x()+2+item:get_x()+20,y=menu:get_y()+22+item:get_y()+10}}
  end},
  {name="covered-private-unread",run=function()

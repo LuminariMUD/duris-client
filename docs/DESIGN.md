@@ -314,17 +314,31 @@ so a later group update cannot restore a previous combatant.
 
 ### Typography and density
 
-The main MiniConsole defaults to `fontSize = 10` and the player can set it
-from 7 to 24 (A▼ / A▲ or `ui font`); it re-wraps at its new character width.
-List/chat consoles use 9 and affect consoles use 8, sized to their panels. Label styles commonly use 9–12 px, with
-smaller tab labels. MiniConsole font sizes and Qt stylesheet pixel sizes are
-separate settings. The wilderness map explicitly requests Consolas; available
-fonts and substitution depend on the platform.
+**Panels → Text size** lists each reading area under its visible panel or CHARACTER
+tab name. The menu and `ui font` share the 7–24 range and saved preferences.
+GAME OUTPUT defaults to 10 and keeps its header shortcuts. List and chat consoles
+default to 9, affect consoles to 8. ROOM, GEAR and CHAT apply one size across their
+child consoles. PRIVATE TELLS applies when a conversation opens and when its size
+changes. No contact names are stored with these preferences.
 
-Percentage geometry does not guarantee readable text at every window size or
-DPI. Preserve wrapping in text consoles and scrolling in GROUP instead of
-shrinking rows to fit an arbitrarily large group. Group rows currently use a
-38 px height with 4 px spacing; shortened names have full-name tooltips.
+CHARACTER provides a shared base size for its six tabs. Each tab can override
+that size and reset to inheritance. Older profiles retain each tab’s original default.
+
+GROUP scales member rows and gauges together and scrolls the roster. Its default
+row height is 38 px with a 4 px gap. VITALS stacks position and preparation at
+larger sizes. Docked TANK and TARGET use available space for larger gauges and
+affect lists while reserving room for GAME OUTPUT. Floating them frees that
+space immediately.
+SHIP measures wrapped bridge text at the chosen size and applies it to Details.
+Tab buttons and diagram symbols keep their navigation sizes. MAP sizes the area
+and clock, and WILDERNESS sets the text grid at normal zoom. Its font is Consolas
+where available. The map's + / − buttons still zoom the current map mode.
+
+GAME OUTPUT reserves a cell at the right edge for rounding between Geyser layout
+and Mudlet's drawable viewport, plus the native clock's 13 columns when enabled.
+The width applies to incoming text. Previously buffered text keeps its original
+line breaks, timestamps, links, and search positions.
+
 Mudlet cannot style a ScrollBox, so its viewport takes the desktop palette
 (light grey on some systems). GROUP, the SHIP bridge and context menus place a
 panel-colored fill label beneath their content, sized to the content while it
@@ -527,7 +541,7 @@ or use `look` to obtain fresh room data and retry.
 | Storage | Contents and lifetime |
 | --- | --- |
 | `arjui_layout_v2.json` | Dashboard modes, normal rectangles, locks, hidden/minimized flags and ROOM selection. Maximize is transient. |
-| `arjui_settings.json` | Display/input toggles (`compactHeader` and `chatGag` default off, the others on), GAME OUTPUT text size, sound alert preferences, and music volume, shuffle, strip visibility and last track |
+| `arjui_settings.json` | Display/input toggles (`compactHeader` and `chatGag` default off, the others on), legacy `outputFontSize`, named overrides in `panelFontSizes`, sound alert preferences, and music volume, shuffle, strip visibility and last track |
 | `arjui_music/` | The player's own music files, read on startup and `ui music rescan`; package updates never touch them |
 | `arjui_custom_commands.json` | Custom context-menu actions |
 | `arjauto.json` | Automation toggles, variables, rescue list, bidscores, and login commands |

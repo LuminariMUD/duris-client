@@ -133,6 +133,31 @@ T.steps({
   T.check(ArjUI.shipPaintCount==T.paintCount+1 and ArjUI.shipPaintTimer==nil,"only the requested scroll-time update paints")
   ArjUI:panelAction("character","restore")
  end},
+ {name="wide-bridge-large-text",run=function()
+  local panel=ArjUI.panels.character
+  panel.state.rect={.04,.03,800/ArjUI.uiRoot:get_width(),.94}
+  ArjUI:panelAction("character","float")
+  T.fontProbeInfo=ArjUI.state.ship.info
+  local info=yajl.to_value(yajl.to_string(T.fontProbeInfo))
+  info.armor.port={1000,1000}
+  T.emit("Ship.Info",info);ArjUI:renderShip()
+  T.check(ArjUI.shipRoot:get_width()>=720 and ArjUI.shipRoot:get_width()<760,"probe uses the narrower wide Bridge layout")
+  local gauge=ArjUI.shipWidgets.portArmor
+  local before=labelHtml[gauge.name]
+  local _,breaks=before:gsub("<br>","")
+  T.check(before:find("1000/1000",1,true) and before:find("Sound",1,true) and breaks==1,
+    "port armor gauge fits the complete value and condition in two lines")
+  expandAlias("ui font ship 24")
+  T.check(labelHtml[gauge.name]==before and gauge:get_height()==38,
+    "port armor gauge keeps its two-line rendering at SHIP size 24")
+  T.check(getFontSize(ArjUI.shipBox.name)==24 and tonumber(ArjUI.shipWidgets.identity.fontSize)==24,
+    "Bridge cards and Details still take the larger font")
+ end},
+ {name="wide-bridge-font-restored",run=function()
+  expandAlias("ui font ship reset")
+  T.emit("Ship.Info",T.fontProbeInfo)
+  ArjUI:panelAction("character","dock")
+ end},
  {name="narrow-bridge",run=function()
   T.check(ArjUI.shipRoot:get_width()<720,"ordinary Character uses the compact column")
  end,actions=function() return {T.click(ArjUI.shipControls[4])} end},

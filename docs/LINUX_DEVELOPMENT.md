@@ -83,6 +83,12 @@ The runner expands its virtual screen to fit the requested physical window plus
 decoration clearance, including ultrawide sizes. `text` records actual logical
 client/root geometry and captures scenic/quiet default, sparse and maximized layouts.
 
+`wrap-survey` exercises sizes 7–24 and both timestamp settings, including old
+scrollback and freshly routed text. The runner compares colored first and last
+cells in every screenshot. It defaults to maximized GAME OUTPUT. For a different
+layout, prefix the run command with `DURIS_WRAP_LAYOUT=docked` or
+`DURIS_WRAP_LAYOUT=minimum`. Use `--timeout 140` for the complete sweep.
+
 Each command prints its run directory. `manifest.json` records source/diff,
 package hash, fixture hashes, versions, geometry and screenshot hashes.
 `results.json` records assertions, observed commands, Lua errors, restart and

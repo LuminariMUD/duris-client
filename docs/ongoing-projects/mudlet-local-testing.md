@@ -1752,3 +1752,66 @@ Not run: Mudlet 4.19.1 (its tagged Geyser source has the same `setFontSize`
 re-wrap and the same 13-character time column), a live game, and a physical
 desktop's fonts and DPI. Evidence:
 `~/.local/share/duris-client-dev/pr71-output-font-20261204/`.
+
+## 2026-12-06 Named panel fonts and GAME OUTPUT wrapping (2.19.0)
+
+The 2.18.0 package reproduced two distinct right-edge problems in offline Mudlet
+5.1.2. With GAME OUTPUT maximized at 2732×1536 and Qt scale 2, its last
+freshly printed cell disappeared at sizes 11, 14 and 16, both with and without
+timestamps. A long description could still look complete when its final word
+happened to wrap earlier. The screenshot shows the same full-width test row in
+both packages, cropped at the scrollbar.
+
+![Last-column marker in 2.18.0 and 2.19.0](../testing/panel-text-size/output-edge.png)
+
+The 2.19.0 candidate at `7c05b54` passed **288 fresh-output right-edge checks**.
+Each of the eight configurations below exercised all integers from 7 to 24
+with timestamps on and off. The test routed room prose and colored Unicode,
+printed a long unbroken link, and compared the actual first and last cell on
+the same screenshot scanline. The full-width markers checked ASCII cell
+visibility. The Unicode and link assertions checked text preservation.
+
+- Mudlet 5.1.2, scale 1: 1366×768 docked and maximized, and 1280×720 minimum-width floating.
+- Mudlet 5.1.2, scale 2: 2732×1536 maximized.
+- Mudlet 5.0.1: 1920×1080 docked at scale 1 and 2732×1536 maximized at scale 2.
+- Direct `ArjUI.console:setFontSize` in 5.1.2: Liberation Mono at 1440×900 docked, and DejaVu Sans Mono at 1920×1080 minimum-width floating.
+
+**Retained scrollback still has its arrival-time breaks.** The survey printed a
+full row at size 7 before changing the size, width and clock. At 1366×768
+docked, the retained row exceeded the new wrap width in 35 of the 36
+combinations. Fresh text passed in all 36. The font and layout controls leave
+stored lines intact so timestamps, links and row-based searches keep their
+targets. Widening GAME OUTPUT or restoring the earlier font size makes room
+to read the older row.
+
+The named-font fixture passed in both Mudlet versions. It physically clicked
+through the chooser and verified independent settings, CHARACTER inheritance,
+new and open tell windows, GROUP rows, SHIP text, save failure and restoration
+after rebuilding the UI. The full 5.1.2 suite passed 42 cases, including six
+expected failure cases and the four previously recorded clipboard skips.
+Visual review covered the chooser, resized panels, right-edge captures, Errors
+view and the final views of the 36 ordinary scenarios. These runs used Linux
+Xvfb and offline profiles. Physical desktop DPI and Mudlet 4.19.1 were untested.
+
+Release comparison and selected original captures are in the local evidence
+directory `~/.local/share/duris-client-dev/panel-fonts-20261206/`. The
+[Linux guide](../LINUX_DEVELOPMENT.md#automated-offline-tests) gives the sweep command.
+
+The independent PR review reproduced a layout gap when dragging an enlarged
+docked TANK panel. The layout scenario now verifies that GAME OUTPUT grows on
+the drag and gives the space back on redock. It also checks that a compact
+workspace still fits a whole GAME OUTPUT row at size 24 with both combat panels
+set to 24. Reviewed the before/after drag captures and the editor error log in
+offline Mudlet 5.1.2.
+
+The wrap survey now requires all 36 ordered font and timestamp checkpoints and
+verifies an existing physical row survives each change. The updated survey passed
+at minimum floating width on Mudlet 5.1.2 (1280×720) and maximized on Mudlet 5.0.1
+(2732×1536 at 2×). These rechecks used disposable Linux profiles. The new font
+behavior was not run on 4.19.1, on a live server, or on a physical desktop.
+
+The Ship Table scenario also reproduced a regression at SHIP size 24 in a
+wide Bridge near its layout threshold. The fixed-size port armor gauge now
+keeps the same two-line value and condition while the ledger and Details grow.
+The regression failed before the fix in Mudlet 5.1.2 and passed after it in
+5.0.1. The before/after renders also show the rear armor and hull conditions.
