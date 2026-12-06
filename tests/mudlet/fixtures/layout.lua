@@ -282,7 +282,9 @@ local existing={
  end,actions=function()
   local menu=ArjUI.currentMenu
   local entries=menu.windowList[menu.name.."_entries"]
-  local item=entries.windowList[menu.name.."_2"]
+  local item
+  for _,entry in pairs(entries.windowList) do if entry.message=="ROOM" then item=entry end end
+  assert(item,"ROOM recovery entry")
   return {{type="click",x=menu:get_x()+2+item:get_x()+20,y=menu:get_y()+22+item:get_y()+10}}
  end},
  {name="covered-private-unread",run=function()

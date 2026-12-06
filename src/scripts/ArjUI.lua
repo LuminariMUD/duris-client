@@ -487,7 +487,16 @@ function ArjUI:panelBounds(panel)
   local id=panel.def.id
   if self.maximizedPanel==id then return 0,0,w,h end
   local pw=math.min(w,math.max(panel.def.minimum[1],rect[3]*w))
-  local ph=math.min(h,math.max(panel.def.minimum[2],rect[4]*h))
+  local ph=math.min(h,math.max(panel.def.minimum[2],panel.fontMinHeight or 0,rect[4]*h))
+  if id=="output" and docked and not self.maximizedPanel then
+    for _,other in ipairs({"tank","target"}) do
+      local lower=self.panels[other]
+      if lower and lower.fontMinHeight and lower.state.mode=="docked" and not lower.state.hidden then
+        local _,top=self:panelBounds(lower)
+        ph=math.min(ph,top-rect[2]*h-h*.01)
+      end
+    end
+  end
   if panel.state.minimized then ph=math.min(h,22) end
   local neighbor=self.panels[dockNeighbor[id]]
   if docked and not self.maximizedPanel and not panel.state.hidden
@@ -709,6 +718,7 @@ function ArjUI:showPanelsMenu()
   for name in pairs(self.privateChats) do
     table.insert(items,{text="Tell: "..name,callback=function() self:openPrivateChat(name); self:showPanelMenu("tell:"..name) end})
   end
+  table.insert(items,1,{text="Text size…",callback=function() self:showFontMenu() end})
   self:showContextMenu(items)
 end
 
@@ -746,19 +756,140 @@ function ArjUI:setupPanelControls()
 end
 
 -- ============================================================
--- GAME OUTPUT TEXT SIZE (A▼ / A▲ header buttons, ui font)
+-- PANEL TEXT SIZES (Panels menu, GAME OUTPUT shortcuts, ui font)
 -- ============================================================
--- Only the main feed changes: the other consoles are sized to their panels.
 ArjUI.OUTPUT_FONT = { default = 10, min = 7, max = 24 }
 ArjUI.FONT_BUTTON = 28
 -- Panels (76) + Reset layout (92) + the two font buttons, 4px apart.
 ArjUI.HEADER_CONTROLS = 76 + 4 + 92 + 2 * (4 + ArjUI.FONT_BUTTON)
 
-function ArjUI:normalizeOutputFont(size)
-  local f = self.OUTPUT_FONT
+-- The same player-facing names drive the picker, command and profile settings.
+-- A single setting follows a logical panel across its child consoles.
+local characterTabs = {"group","stats","gear","spells","who","ship"}
+local fontPanels = {
+  CHARACTER = {default=9},
+  ["GAME OUTPUT"] = {default=10, "console"},
+  CHAT = {default=9, "chatBox", "tellsBox", "nchatBox", "roomBox", "guildBox", "groupChatBox"},
+  ROOM = {default=9, "mobsBox", "objsBox"},
+  PLAYERS = {default=9, "enemyBox"},
+  GROUP = {default=8},
+  STATS = {default=9, "statsBox"},
+  GEAR = {default=9, "invBox", "eqBox"},
+  SPELLS = {default=9, "spellsBox"},
+  WHO = {default=9, "whoBox"},
+  SHIP = {default=9, "shipBox"},
+  VITALS = {default=8, "hpGauge", "mpGauge", "mvGauge", "posLabel", "prepLabel"},
+  ["TANK / BUFFS"] = {default=8, "tankNameLabel", "tankPosLabel", "tankHpGauge", "buffsHeader", "buffsBox"},
+  ["TARGET / DEBUFFS"] = {default=8, "targetNameLabel", "targetPosLabel", "targetHpGauge", "debuffsHeader", "damageLabel", "debuffsBox"},
+  MAP = {default=8, "areaLabel", "timeLabel", "mapper"},
+  WILDERNESS = {default=15}, -- grid text at normal map zoom
+  ["PRIVATE TELLS"] = {default=9},
+}
+local fontOrder = {"GAME OUTPUT","CHAT","ROOM","PLAYERS","CHARACTER","GROUP","STATS","GEAR","SPELLS","WHO",
+  "SHIP","VITALS","TANK / BUFFS","TARGET / DEBUFFS","MAP","WILDERNESS","PRIVATE TELLS"}
+
+local function normalizeFont(name, size)
   size = tonumber(size)
-  if not size or size ~= size then return f.default end
-  return math.max(f.min, math.min(f.max, math.floor(size + .5)))
+  if not finite(size) then return fontPanels[name].default end
+  return math.max(ArjUI.OUTPUT_FONT.min, math.min(ArjUI.OUTPUT_FONT.max, math.floor(size + .5)))
+end
+
+for _,tab in ipairs(characterTabs) do fontPanels[tab:upper()].parent="CHARACTER" end
+
+function ArjUI:panelFont(name)
+  if name == "GAME OUTPUT" then return self.outputFontSize or fontPanels[name].default end
+  local spec = fontPanels[name]
+  return self.panelFontSizes[name] or self.panelFontSizes[spec.parent] or spec.default
+end
+
+function ArjUI:showFontMenu(name)
+  local items = {}
+  if name then
+    local current = self:panelFont(name)
+    items[1] = {text="‹ Choose panel", callback=function() self:showFontMenu() end}
+    local spec=fontPanels[name]
+    local resetLabel=spec.parent and "Use CHARACTER default" or ("Reset to "..spec.default)
+    items[2] = {text=resetLabel, callback=function() self:setPanelFont(name,nil) end}
+    for size=self.OUTPUT_FONT.min,self.OUTPUT_FONT.max do
+      items[#items+1] = {text=(size==current and "✓  " or "")..size, callback=function() self:setPanelFont(name,size) end}
+    end
+  else
+    for _,panel in ipairs(fontOrder) do
+      items[#items+1] = {text=panel.." · "..self:panelFont(panel), callback=function() self:showFontMenu(panel) end}
+    end
+  end
+  self:showContextMenu(items,nil,nil,nil,name or "Text size")
+end
+
+-- Grow the fixed combat rows with the text and leave room for at least one affect.
+local function combatLineHeight(size)
+  return 16 + math.max(0, select(2,calcFontSize(size))-select(2,calcFontSize(8)))
+end
+
+function ArjUI:applyPanelFont(name)
+  local size = self:panelFont(name)
+  for _,field in ipairs(fontPanels[name]) do self[field]:setFontSize(size) end
+  if name == "CHARACTER" then
+    for _,tab in ipairs(characterTabs) do self:applyPanelFont(tab:upper()) end
+  elseif name == "GAME OUTPUT" then
+    self:renderFontControls()
+  elseif name == "PRIVATE TELLS" then
+    for _,chat in pairs(self.privateChats) do
+      if chat.historyBox then chat.historyBox:setFontSize(size) end
+    end
+  elseif name == "GROUP" then
+    self:renderGroup()
+  elseif name == "SHIP" then
+    self:renderShip()
+  elseif name == "MAP" then
+    local line = combatLineHeight(size)+2
+    self.areaLabel:resize("81%",line)
+    -- Stack the time beneath the exit buttons when the enlarged caption needs
+    -- the full width of a docked map.
+    local stacked = size>8
+    local footer = line+2+(stacked and 20 or 0)
+    self.mapWrap:move("3%",line+4); self.mapWrap:resize("94%","100%-"..(line+footer+6).."px")
+    self.exitsSection:move(0,"100%-"..footer.."px"); self.exitsSection:resize(stacked and "100%" or "50%",20)
+    self.timeSection:move(stacked and 0 or "51%","100%-"..(line+2).."px")
+    self.timeSection:resize(stacked and "100%" or "49%",line+2)
+    if ArjMapper then ArjMapper:refreshViewport() end
+  elseif name == "WILDERNESS" and ArjMapper and ArjMapper.ui.wildConsole then
+    ArjMapper.ui.wildConsole:setFontSize(ArjMapper:wildernessFontSize())
+    ArjMapper:refreshViewport()
+  elseif name == "VITALS" then
+    local stacked = size>8
+    -- Give the position and preparation timer a full row each at reading sizes.
+    for i,gauge in ipairs({self.hpGauge,self.mpGauge,self.mvGauge}) do
+      gauge:move("4%",(stacked and (i-1)*20+1 or (i-1)*22+4).."%")
+    end
+    self.posLabel:move("4%",stacked and "61%" or "70%")
+    self.posLabel:resize(stacked and "92%" or "45%",stacked and "18%" or "26%")
+    self.prepLabel:move(stacked and "4%" or "51%",stacked and "81%" or "70%")
+    self.prepLabel:resize(stacked and "92%" or "45%",stacked and "18%" or "26%")
+    self.panels.vitals.fontMinHeight = stacked and math.ceil((combatLineHeight(size)+2)/.18)+24 or nil
+  elseif name == "TANK / BUFFS" or name == "TARGET / DEBUFFS" then
+    local tank = name == "TANK / BUFFS"
+    local line = combatLineHeight(size)
+    self.panels[tank and "tank" or "target"].fontMinHeight = size>8 and 4*line+32 or nil
+    local label = tank and self.tankNameLabel or self.targetNameLabel
+    local pos = tank and self.tankPosLabel or self.targetPosLabel
+    local gauge = tank and self.tankHpGauge or self.targetHpGauge
+    local header = tank and self.buffsHeader or self.debuffsHeader
+    local box = tank and self.buffsBox or self.debuffsBox
+    local posW = math.ceil(4*calcFontSize(size))+4
+    if size>8 then
+      label:move(tank and "3%" or (posW+12),0)
+      label:resize("94%-"..(posW+4).."px",line)
+      pos:move(tank and ("97%-"..posW.."px") or "3%",0); pos:resize(posW,line)
+    else
+      label:move(tank and "3%" or "17%",0); label:resize("80%",line)
+      pos:move(tank and "85%" or "3%",0); pos:resize("12%",line)
+    end
+    gauge:move("3%",line+2); gauge:resize("94%",line)
+    header:move("3%",2*line+4); header:resize(tank and "94%" or "62%",line-2)
+    if not tank then self.damageLabel:move("66%",2*line+4); self.damageLabel:resize("31%",line-2) end
+    box:move("3%",3*line+4); box:resize("94%","100%-"..(3*line+4).."px")
+  end
 end
 
 function ArjUI:renderFontControls()
@@ -770,33 +901,53 @@ function ArjUI:renderFontControls()
 end
 
 -- Returns true when the size is in effect and saved (or already was).
-function ArjUI:setOutputFontSize(size)
-  local prior = self.outputFontSize or self.OUTPUT_FONT.default
-  size = self:normalizeOutputFont(size)
-  if size == prior then return true end
-  self.outputFontSize = size
-  if not self:saveSettings() then self.outputFontSize = prior; return false end
-  -- Geyser re-wraps an autoWrap console at its new character width.
-  if self.console then self.console:setFontSize(size) end
-  self:renderFontControls()
+function ArjUI:setPanelFont(name, size)
+  local output = name=="GAME OUTPUT"
+  local previous = output and self.outputFontSize or self.panelFontSizes[name]
+  local spec = fontPanels[name]
+  if size~=nil or output then size=normalizeFont(name,size) end
+  if not (output or spec.parent or name=="CHARACTER") and size==spec.default then size=nil end
+  if size==previous then
+    -- A direct Lua font change from older instructions bypasses the saved size.
+    if output and self.console and tonumber(self.console.fontSize)~=size then self:applyPanelFont(name) end
+    return true
+  end
+  if output then self.outputFontSize=size else self.panelFontSizes[name]=size end
+  if not self:saveSettings() then
+    if output then self.outputFontSize = previous else self.panelFontSizes[name] = previous end
+    return false
+  end
+  self:applyPanelFont(name)
+  if name=="VITALS" or name=="TANK / BUFFS" or name=="TARGET / DEBUFFS" then self:applyPanelLayout() end
   return true
 end
 
+function ArjUI:setOutputFontSize(size) return self:setPanelFont("GAME OUTPUT",size) end
+
 function ArjUI:stepOutputFont(delta)
-  return self:setOutputFontSize((self.outputFontSize or self.OUTPUT_FONT.default) + delta)
+  return self:setOutputFontSize(self:panelFont("GAME OUTPUT") + delta)
 end
 
 function ArjUI:fontCommand(arg)
-  local f = self.OUTPUT_FONT
-  if arg == "" then arg = nil end
-  if arg == "+" or arg == "-" then self:stepOutputFont(arg == "+" and 1 or -1)
-  elseif arg == "reset" then self:setOutputFontSize(f.default)
-  elseif arg and arg:match("^%d+$") then self:setOutputFontSize(tonumber(arg))
-  elseif arg then
-    self:note(string.format("<tan>ui font <%d-%d> | + | - | reset", f.min, f.max)); return
+  arg = (arg or ""):upper():match("^%s*(.-)%s*$"):gsub("%s+", " ")
+  if arg == "LIST" then
+    for _,name in ipairs(fontOrder) do self:note(("%s: %d"):format(name,self:panelFont(name))) end
+    return
   end
-  self:note(string.format("<tan>GAME OUTPUT text size: <white>%d<tan> (default %d, %d-%d). Change it with A▼ / A▲ above the panels or ui font <size>|+|-|reset.",
-    self.outputFontSize or f.default, f.default, f.min, f.max))
+  local name, action = arg:match("^(.*) (%S+)$")
+  if fontPanels[arg] then name, action = arg, ""
+  elseif not name then name, action = "GAME OUTPUT", arg end
+  local spec = fontPanels[name]
+  if not spec or not (action=="" or action=="+" or action=="-" or action=="RESET" or action:match("^%d+$")) then
+    self:note("<tan>ui font <7-24> | + | - | reset, or ui font <panel> <size>. Use ui font list for panel names.")
+    return
+  end
+  local size = self:panelFont(name)
+  if action=="+" then size=size+1 elseif action=="-" then size=size-1
+  elseif action=="RESET" then size=nil elseif action~="" then size=tonumber(action) end
+  if action=="" or self:setPanelFont(name,size) then
+    self:note(("<tan>%s text size: <white>%d<tan> (default %d, 7-24)."):format(name,self:panelFont(name),self.panelFontSizes[spec.parent] or spec.default))
+  end
 end
 
 function ArjUI:layoutCommand(action)
@@ -1913,7 +2064,7 @@ function ArjUI:init()
   self.tabPanels = {}
   self.activeTab = "group"
   self.tabButtons = makeTabs(self.tabSection, "ArjUI_Tab_",
-    {"group", "stats", "gear", "spells", "who", "ship"}, function(name) self:switchTab(name) end)
+    characterTabs, function(name) self:switchTab(name) end)
 
   -- Tab content area
   self.tabContent = Geyser.Container:new({ name = "ArjUI_TabContent", x = "3%", y = 21, width = "94%", height = "100%-23px" }, self.tabSection)
@@ -2194,6 +2345,7 @@ function ArjUI:init()
   self:setupPanelControls()
   self:setupMusicPlayer()
   self:loadLayout()
+  for name in pairs(self.panelFontSizes) do self:applyPanelFont(name) end
 
   local hid
   hid = registerAnonymousEventHandler("sysWindowResizeEvent", function() self:layout() end)
@@ -2306,7 +2458,7 @@ function ArjUI:invalidateRoomMenu()
   end
 end
 
-function ArjUI:showContextMenu(items, x, y, roomList)
+function ArjUI:showContextMenu(items, x, y, roomList, title)
   -- Hide any existing menu
   if self.currentMenu then self:disposeWidget(self.currentMenu); self.currentMenu=nil end
 
@@ -2317,8 +2469,9 @@ function ArjUI:showContextMenu(items, x, y, roomList)
 
   -- Clamp so it never spawns off-screen
   local winW, winH = getMainWindowSize()
-  local menuW = 160
-  local menuH = math.min(math.max(26,winH-4),#items * 22 + 26)  -- Extra space for close button
+  local menuW = title and 220 or 160
+  local rowH = title and 28 or 22
+  local menuH = math.min(math.max(26,winH-4),#items * rowH + 26)  -- Extra space for close button
 
   x = math.max(0, math.min(x, winW - menuW - 2))
   y = math.max(0, math.min(y, winH - menuH - 2))
@@ -2332,6 +2485,10 @@ function ArjUI:showContextMenu(items, x, y, roomList)
   end
   menu:setStyleSheet("background-color: #0f0e0c; border: 1px solid #5a4b37; border-radius: 3px;")
   menu:raise()
+  if title then
+    local heading = Geyser.Label:new({name=menu.name.."_title",x=6,y=1,width=menuW-30,height=20},menu)
+    heading:echo(title, "tan")
+  end
   
   -- Close button at top
   local closeBtn = Geyser.Label:new({
@@ -2352,12 +2509,13 @@ function ArjUI:showContextMenu(items, x, y, roomList)
   end)
 
   local entries=Geyser.ScrollBox:new({name=menu.name.."_entries",x=2,y=22,width=menuW-4,height=menuH-24},menu)
-  fitScrollFill(makeScrollFill(entries, "#0f0e0c"), entries, #items*22-2, 16)
+  fitScrollFill(makeScrollFill(entries, "#0f0e0c"), entries, #items*rowH-2, 16)
   for i, item in ipairs(items) do
     local btn = Geyser.Label:new({
-      name = menu.name .. "_" .. i, x = 0, y = (i-1) * 22, width = menuW-20, height = 20,
+      name = menu.name .. "_" .. i, x = 0, y = (i-1) * rowH, width = menuW-20, height = rowH-2,
     }, entries)
     btn:setStyleSheet("background-color: transparent; color: #c0b8a0; font-size: 10px; padding-left: 5px;")
+    if title then btn:setFontSize(12) end
     btn:echo(item.text)
 
     btn:setClickCallback(function()
@@ -2405,11 +2563,13 @@ function ArjUI:showContextMenu(items, x, y, roomList)
   end
 
   -- Auto-hide after 10 seconds so it can't get stuck
-  menu.expiryTimer=self:after(10, function()
-    menu.expiryTimer=nil
-    if self.currentMenu==menu then self.currentMenu=nil end
-    self:disposeWidget(menu)
-  end)
+  if not title then
+    menu.expiryTimer=self:after(10, function()
+      menu.expiryTimer=nil
+      if self.currentMenu==menu then self.currentMenu=nil end
+      self:disposeWidget(menu)
+    end)
+  end
 
   self.currentMenu = menu
 end
@@ -2779,7 +2939,7 @@ function ArjUI:openPrivateChat(playerName)
       home={math.max(0,1-320/w),math.max(0,1-240/h),math.min(1,300/w),math.min(1,220/h)},
       minimum={260,160}})
     chat.window=self.panels[id].frame
-    chat.historyBox=makeConsole(content,"ArjUI_PrivateChat_"..name.."_history",0,0,"100%","100%-30px",9)
+    chat.historyBox=makeConsole(content,"ArjUI_PrivateChat_"..name.."_history",0,0,"100%","100%-30px",self:panelFont("PRIVATE TELLS"))
     chat.inputBox=Geyser.CommandLine:new({name="ArjUI_PrivateChat_"..name.."_input",
       x=0,y="100%-26px",width="100%-60px",height=24},content)
     chat.inputBox:setStyleSheet(self.styles.inputBar)
@@ -4326,7 +4486,11 @@ local groupStyles = {
   gaugeBack = "background-color: #08080c; border: 1px solid #153015; border-radius: 3px;",
   gaugeText = "color: #e0e0e0; font-size: 8px; font-weight: bold;",
 }
-local groupRowTop, groupRowHeight, groupRowStep = 26, 38, 42
+-- Scale the name/position row and HP gauge together inside the scrollable roster.
+local function groupGeometry(size)
+  local extra = math.max(0, select(2,calcFontSize(size))-select(2,calcFontSize(8)))
+  return 26+extra, 38+2*extra, 42+2*extra
+end
 
 -- Stylesheets and echoes are the expensive Qt calls: issue them only on change.
 local function paintGroupLabel(label, style, text)
@@ -4343,7 +4507,7 @@ local function paintGroupGauge(gauge, style, pct, text)
   end
 end
 
-function ArjUI:createGroupRow(i)
+function ArjUI:createGroupRow(i, groupRowTop, groupRowHeight, groupRowStep)
   local container = Geyser.Container:new({
     name = "ArjUI_GroupMem_" .. i,
     x = "2%", y = groupRowTop + (i - 1) * groupRowStep,
@@ -4445,6 +4609,8 @@ function ArjUI:renderGroup()
   self.groupPaintCount = (self.groupPaintCount or 0) + 1
   local members = self.state.group or {}
   local widgets = self.groupWidgets
+  local size = self:panelFont("GROUP")
+  local groupRowTop, groupRowHeight, groupRowStep = groupGeometry(size)
 
   -- Retire departing rows; the rest are reused so scrolling and callbacks stay.
   for i = #widgets, #members + 1, -1 do self:retireGroupWidget(i) end
@@ -4453,16 +4619,27 @@ function ArjUI:renderGroup()
     self:retireGroupWidget("header")
     if not widgets.solo then
       local soloLabel = Geyser.Label:new({ name = "ArjUI_GroupSolo", x = "2%", y = "2%", width = "90%", height = "40%" }, self.groupContainer)
-      paintGroupLabel(soloLabel, groupStyles.header, "── Group ──<br/>(solo)<br/>Type 'group &lt;name&gt;' to invite")
       widgets.solo = { container = soloLabel }
     end
-    fitScrollFill(self.groupFill, self.groupContainer, 0, 20)
+    local solo = widgets.solo.container
+    if widgets.solo.size ~= size then
+      solo:setFontSize(size)
+      solo:resize("90%", math.max(80,groupRowHeight*3))
+      widgets.solo.size = size
+    end
+    paintGroupLabel(solo, groupStyles.header, "── Group ──<br/>(solo)<br/>Type 'group &lt;name&gt;' to invite")
+    fitScrollFill(self.groupFill, self.groupContainer, solo:get_height(), 20)
     return
   end
   self:retireGroupWidget("solo")
 
   if not widgets.header then
     widgets.header = { container = Geyser.Label:new({ name = "ArjUI_GroupHeader", x = "2%", y = 0, width = "90%", height = 22 }, self.groupContainer) }
+  end
+  if widgets.header.size ~= size then
+    widgets.header.container:setFontSize(size)
+    widgets.header.container:resize("90%",groupRowTop-4)
+    widgets.header.size = size
   end
   local sizeText = tostring(self.state.groupSize or #members)
   if (self.state.groupMax or 0) > 0 then sizeText = sizeText .. "/" .. self.state.groupMax end
@@ -4482,8 +4659,18 @@ function ArjUI:renderGroup()
 
   -- Keep rows readable at every group size; overflow scrolls within the panel.
   for i, mem in ipairs(members) do
-    if not widgets[i] then widgets[i] = self:createGroupRow(i) end
-    self:paintGroupRow(widgets[i], mem, i == weakestIdx)
+    local row = widgets[i]
+    if not row then
+      row = self:createGroupRow(i, groupRowTop, groupRowHeight, groupRowStep)
+      widgets[i] = row
+    end
+    if row.size ~= size then
+      row.container:move("2%",groupRowTop+(i-1)*groupRowStep)
+      row.container:resize("90%",groupRowHeight)
+      for _,widget in ipairs({row.nameLabel,row.mvLabel,row.posLabel,row.hpGauge}) do widget:setFontSize(size) end
+      row.size = size
+    end
+    self:paintGroupRow(row, mem, i == weakestIdx)
   end
   fitScrollFill(self.groupFill, self.groupContainer, groupRowTop + (#members - 1) * groupRowStep + groupRowHeight, 20)
 end
@@ -5244,6 +5431,7 @@ function ArjUI:loadSettings()
   self.settings = {}
   self.shipMode, self.f3Paused = "bridge", false
   self.outputFontSize = self.OUTPUT_FONT.default
+  self.panelFontSizes = {}
   for k, v in pairs(self.settingsDefaults) do self.settings[k] = v end
   local data=self:readProfileJSON(getMudletHomeDir().."/arjui_settings.json")
   self.gameMode = data and gameOrigins[data.gameMode] and data.gameMode or "auto"
@@ -5252,7 +5440,14 @@ function ArjUI:loadSettings()
   if data then
     self.shipMode = data.shipMode=="details" and "details" or "bridge"
     self.f3Paused = data.f3Paused == true
-    self.outputFontSize = self:normalizeOutputFont(data.outputFontSize)
+    self.outputFontSize = normalizeFont("GAME OUTPUT",data.outputFontSize)
+    if type(data.panelFontSizes)=="table" then
+      for name,value in pairs(data.panelFontSizes) do
+        if fontPanels[name] and name~="GAME OUTPUT" then
+          if finite(tonumber(value)) then self.panelFontSizes[name]=normalizeFont(name,value) end
+        end
+      end
+    end
     for k, v in pairs(data) do
       if self.settingsDefaults[k] ~= nil then self.settings[k] = (v == true) end
     end
@@ -5265,7 +5460,8 @@ function ArjUI:saveSettings()
   data.gameMode=self.gameMode
   data.shipMode=self.shipMode or "bridge"
   if self.f3Paused then data.f3Paused = true end
-  data.outputFontSize = self:normalizeOutputFont(self.outputFontSize)
+  data.outputFontSize = normalizeFont("GAME OUTPUT",self.outputFontSize)
+  data.panelFontSizes = self.panelFontSizes
   if self.sound then data.sound = self:normalizeSound(self.sound) end
   if self.music then data.music = self:normalizeMusic(self.music) end
   return self:writeProfileJSON(path,data,"UI settings")
@@ -5286,8 +5482,11 @@ function ArjUI:wrapOutput()
   local console = self.console
   if not console then return end
   Geyser.MiniConsole.resetAutoWrap(console)
-  if self.settings.timestamps and enableTimeStamps and console.wrapAt then
-    setWindowWrap(console.name, math.max(1, console.wrapAt - 13))
+  if console.wrapAt then
+    -- Geyser measures fractional layout pixels. Qt can clip the final cell at
+    -- the scrollbar when that calculation lands exactly on the viewport edge.
+    local clock = self.settings.timestamps and enableTimeStamps and 13 or 0
+    setWindowWrap(console.name, math.max(1, console.wrapAt - clock - 1))
   end
 end
 
@@ -5945,8 +6144,9 @@ function ArjUI:renderShipBridge()
   end
   local width=math.max(140,self.shipRoot:get_width())
   local wide=width>=720; local contentW=width-20
-  local lineH=math.max(16,select(2,calcFontSize(9)))
-  local charW=math.max(7,(calcFontSize(9)))
+  local textSize=self:panelFont("SHIP")
+  local cellW,cellH=calcFontSize(textSize)
+  local lineH,charW=math.max(16,cellH),math.max(7,cellW)
   local function pair(a,c) return shipPlain(a).."/"..shipPlain(c) end
   local function slotText(entry)
     local item=entry.data
@@ -6005,7 +6205,10 @@ function ArjUI:renderShipBridge()
     return widget
   end
   local function block(key,x,y,w,text,callback,css)
-    local html,h=wrapped(text,w); label(key,x,y,w,h,html,callback,css); return y+h+4
+    local html,h=wrapped(text,w)
+    local widget=label(key,x,y,w,h,html,callback,css)
+    if tonumber(widget.fontSize)~=textSize then widget:setFontSize(textSize) end
+    return y+h+4
   end
   local function title(key,x,y,w,text) return block(key,x,y,w,text,nil,"color:#c7a76c;background-color:#211c14;font-weight:bold;") end
   local actionH=width>=600 and 23 or 46
@@ -6463,7 +6666,7 @@ function ArjUI:showHelp()
   self:note("<white>ui set compactHeader on|off<dim_gray>  quiet gradient (on) or Stormwatch scenery (off)")
   self:note("<white>Ctrl+End / Ctrl+keypad Enter<dim_gray>  return GAME OUTPUT to live text and keep scrollback")
   self:note("<white>ui find <text><dim_gray>       list recent GAME OUTPUT lines containing text; click one to scroll there")
-  self:note("<white>ui font <size>|+|-|reset<dim_gray>  GAME OUTPUT text size; the A▼ / A▲ buttons above the panels do the same")
+  self:note("<white>ui font <size>|+|-|reset<dim_gray>  GAME OUTPUT text size (also A▼ / A▲). ui font list shows named panels; ui font <panel> <size> changes one")
   self:note("<white>SHIP: Bridge / Details<dim_gray>  local views; Copy exports Details. Look ship / Look crew / Contacts request reference text.")
   self:note("<white>mapper<dim_gray>                mapper help")
   self:note("<white>auto<dim_gray>                  automation and utility aliases (ArjAuto)")

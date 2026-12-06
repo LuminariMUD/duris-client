@@ -205,6 +205,29 @@ def capture(run, wid, name):
     command(["import", "-window", wid, run / (name + ".png")])
 
 
+def verify_wrap_screenshots(run, result):
+    """Check actual painted cells; a buffer wrap width cannot detect a clipped glyph."""
+    left, right = bytes((23, 145, 201)), bytes((211, 83, 197))
+    cases = json.loads((run / "wrap-metrics.json").read_text())["cases"]
+    for step, case in enumerate(cases, 1):
+        clock = "on" if case["stamped"] else "off"
+        image = run / f'{step:02d}-size-{case["size"]:02d}-{clock}.png'
+        width = struct.unpack(">I", image.read_bytes()[16:20])[0]
+        pixels = subprocess.check_output(["convert", image, "-depth", "8", "rgb:-"], timeout=30)
+        start = pixels.find(left * 2)
+        stride = width * 3
+        row_start = (start // stride) * stride
+        row = pixels[row_start:row_start + stride]
+        # Both markers are solid cells. Compare runs on the same scanline so a
+        # missing, partially visible or prematurely wrapped end cell fails.
+        cell = row.count(left)
+        visible = start >= 0 and cell >= 2 and row.find(right * 2) > row.find(left * 2) and row.count(right) >= cell - 1
+        result["assertions"].append({"passed": visible, "description":
+            f'{case["layout"]}, size {case["size"]}, timestamps {clock}: last cell fully painted ({image.name})'})
+        if not visible:
+            result["status"] = "FAIL"
+
+
 def stop_process(process):
     if process.poll() is None:
         process.terminate()
@@ -287,6 +310,8 @@ def session(run):
         capture(run, wid, "scenario")
         result["visual_review"] = "NOT RUN"
         result["geometry"] = geometry(wid)
+        if config["scenario"] == "wrap-survey" and result["status"] == "PASS":
+            verify_wrap_screenshots(run, result)
         if config["scenario"] == "maps":
             expected = {f"/zones/{zone}/map-data": count for zone, count in [(9001,2),(9002,1),(9003,1),(9004,1),(9005,1),(9006,1),(9007,1)]}
             observed = {path: map_server.requests.count(path) for path in set(map_server.requests)}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.19.0 - 2026-12-06
+
+- Choose **Panels → Text size** to adjust a named panel or CHARACTER tab. Each setting is saved. `ui font list` shows the names and current sizes, and `ui font chat 16` sets CHAT to 16.
+- Fresh GAME OUTPUT rows reserve a final cell at the scrollbar so the last character stays visible across font and panel sizes. Previously buffered rows retain their arrival-time wrapping.
+
 ## 2.18.0 - 2026-12-04
 
 - Change the GAME OUTPUT text size with the new A▼ / A▲ buttons next to Reset layout, or with `ui font <size>`, `ui font +`, `ui font -` and `ui font reset`. Sizes run from 7 to 24 (default 10) and the choice is saved. The other panels keep their text size.

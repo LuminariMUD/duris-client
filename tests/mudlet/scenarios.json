@@ -41,7 +41,8 @@
     "connections": "Actual server ship fields, nested ship info, empty updates, door keys, combat end and logout/reconnect",
     "server-wire": "Server serializer output and spell preparation over loopback Telnet, custom prompts and disconnect",
     "layout": "Adjustable dashboard gestures, controls, recovery, saved layout and unchanged game data",
-    "font": "GAME OUTPUT text size: header buttons with real clicks, re-wrap, ui font, limits, failed save, reload and corrupt settings"
+    "font": "Named panel font picker, real clicks, visible and hidden views, group row scaling, failed saves, resets and reload",
+    "wrap-survey": "All 18 font sizes with timestamps on and off, retained lines, fresh prose, long links, Unicode and painted right-edge checks"
   },
   "negative": [
     "assertion-error",

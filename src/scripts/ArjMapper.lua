@@ -187,6 +187,15 @@ end
 -- UI SETUP
 -- ============================================================
 
+-- The saved WILDERNESS size is the wilderness grid at its normal zoom. Keep the
+-- existing + / − zoom steps and use the same size for drawing and centering.
+function ArjMapper:wildernessFontSize()
+    local configured = ArjUI and ArjUI.panelFontSizes and ArjUI.panelFontSizes.WILDERNESS
+    local normal = self.config.wildFontSize
+    local scale = configured and configured / math.floor(normal * 1.4) or 1
+    return math.max(1, math.floor(normal * self.config.wildZoom * scale))
+end
+
 function ArjMapper:setupUI()
     if not ArjUI or not ArjUI.mapWrap then return false end
 
@@ -198,7 +207,7 @@ function ArjMapper:setupUI()
         x = 0, y = 0, width = "100%", height = "100%",
     }, ArjUI.mapWrap)
     self.ui.wildConsole:setColor(bg[1], bg[2], bg[3])
-    self.ui.wildConsole:setFontSize(math.floor(self.config.wildFontSize * self.config.wildZoom))
+    self.ui.wildConsole:setFontSize(self:wildernessFontSize())
     self.ui.wildConsole:setFont("Consolas")
     self.ui.wildConsole:hide()
 
@@ -305,7 +314,7 @@ function ArjMapper:zoomIn()
         -- Wilderness zoom: increase font size
         self.config.wildZoom = math.min(2.0, (self.config.wildZoom or 1.0) + 0.1)
         if self.ui and self.ui.wildConsole then
-            self.ui.wildConsole:setFontSize(math.floor(self.config.wildFontSize * self.config.wildZoom))
+            self.ui.wildConsole:setFontSize(self:wildernessFontSize())
         end
         return
     end
@@ -328,7 +337,7 @@ function ArjMapper:zoomOut()
         -- Wilderness zoom: decrease font size
         self.config.wildZoom = math.max(0.5, (self.config.wildZoom or 1.0) - 0.1)
         if self.ui and self.ui.wildConsole then
-            self.ui.wildConsole:setFontSize(math.floor(self.config.wildFontSize * self.config.wildZoom))
+            self.ui.wildConsole:setFontSize(self:wildernessFontSize())
         end
         return
     end
@@ -366,7 +375,7 @@ function ArjMapper:updateWildernessMap(mapData)
     self.state.lastWildernessMap={map=mapData.map}
     local parsed = self:parseWildernessMap(mapData.map)
     local containerH = self.ui.wildConsole:get_height() or 250
-    local fontSize = math.floor(self.config.wildFontSize * self.config.wildZoom)
+    local fontSize = self:wildernessFontSize()
     local lineHeight = fontSize + 2
 
     local lineCount = 0
