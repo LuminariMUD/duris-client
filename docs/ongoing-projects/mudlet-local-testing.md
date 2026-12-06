@@ -1752,3 +1752,47 @@ Not run: Mudlet 4.19.1 (its tagged Geyser source has the same `setFontSize`
 re-wrap and the same 13-character time column), a live game, and a physical
 desktop's fonts and DPI. Evidence:
 `~/.local/share/duris-client-dev/pr71-output-font-20261204/`.
+
+## 2026-12-06 Named panel fonts and GAME OUTPUT wrapping (2.19.0)
+
+The 2.18.0 package reproduced two distinct right-edge problems in offline Mudlet
+5.1.2. With GAME OUTPUT maximized at 2732×1536 and Qt scale 2, its last
+freshly printed cell disappeared at sizes 11, 14 and 16, both with and without
+timestamps. A long description could still look complete when its final word
+happened to wrap earlier. The screenshot shows the same full-width test row in
+both packages, cropped at the scrollbar.
+
+![Last-column marker in 2.18.0 and 2.19.0](../testing/panel-text-size/output-edge.png)
+
+The 2.19.0 candidate at `7c05b54` passed **288 fresh-output right-edge checks**.
+Each of the eight configurations below exercised all integers from 7 to 24
+with timestamps on and off. The test routed room prose and colored Unicode,
+printed a long unbroken link, and compared the actual first and last cell on
+the same screenshot scanline. The full-width markers checked ASCII cell
+visibility. The Unicode and link assertions checked text preservation.
+
+- Mudlet 5.1.2, scale 1: 1366×768 docked and maximized, and 1280×720 minimum-width floating.
+- Mudlet 5.1.2, scale 2: 2732×1536 maximized.
+- Mudlet 5.0.1: 1920×1080 docked at scale 1 and 2732×1536 maximized at scale 2.
+- Direct `ArjUI.console:setFontSize` in 5.1.2: Liberation Mono at 1440×900 docked, and DejaVu Sans Mono at 1920×1080 minimum-width floating.
+
+**Retained scrollback still has its arrival-time breaks.** The survey printed a
+full row at size 7 before changing the size, width and clock. At 1366×768
+docked, the retained row exceeded the new wrap width in 35 of the 36
+combinations. Fresh text passed in all 36. The font and layout controls leave
+stored lines intact so timestamps, links and row-based searches keep their
+targets. Widening GAME OUTPUT or restoring the earlier font size makes room
+to read the older row.
+
+The named-font fixture passed in both Mudlet versions. It physically clicked
+through the chooser and verified independent settings, CHARACTER inheritance,
+new and open tell windows, GROUP rows, SHIP text, save failure and restoration
+after rebuilding the UI. The full 5.1.2 suite passed 42 cases, including six
+expected failure cases and the four previously recorded clipboard skips.
+Visual review covered the chooser, resized panels, right-edge captures, Errors
+view and the final views of the 36 ordinary scenarios. These runs used Linux
+Xvfb and offline profiles. Physical desktop DPI and Mudlet 4.19.1 were untested.
+
+Release comparison and selected original captures are in the local evidence
+directory `~/.local/share/duris-client-dev/panel-fonts-20261206/`. The
+[Linux guide](../LINUX_DEVELOPMENT.md#automated-offline-tests) gives the sweep command.
