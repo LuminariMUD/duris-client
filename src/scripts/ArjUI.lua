@@ -6161,6 +6161,7 @@ function ArjUI:renderShipBridge()
   local textSize=self:panelFont("SHIP")
   local cellW,cellH=calcFontSize(textSize)
   local lineH,charW=math.max(16,cellH),math.max(7,cellW)
+  local gaugeCharW=math.max(7,(calcFontSize(9))) -- the hull diagram labels stay at 9pt
   local function pair(a,c) return shipPlain(a).."/"..shipPlain(c) end
   local function slotText(entry)
     local item=entry.data
@@ -6181,8 +6182,8 @@ function ArjUI:renderShipBridge()
       "\nAllegiance "..shipPlain(pick(c,"race","side","alignment","racewar","faction") or "unknown").." · "..shipPlain(c.status or "")..(c.sunk and " · sunk (legacy)" or "")..
       (c.you_targeting and " · our lock" or "")..(c.targeting_you and " · targeting us" or "")
   end
-  local function wrapped(value,w)
-    local columns=math.max(6,math.floor((w-12)/charW)); local lines={}
+  local function wrapped(value,w,charWidth)
+    local columns=math.max(6,math.floor((w-12)/charWidth)); local lines={}
     for raw in (shipPlain(value).."\n"):gmatch("([^\n]*)\n") do
       local line=""
       for word in raw:gmatch("%S+") do
@@ -6198,7 +6199,7 @@ function ArjUI:renderShipBridge()
       lines[#lines+1]=line
     end
     local html={}; for _,line in ipairs(lines) do html[#html+1]=shipHTML(line) end
-    return table.concat(html,"<br>"),#lines*lineH+8
+    return table.concat(html,"<br>"),#lines
   end
   for _,widget in pairs(self.shipWidgets) do widget.shipUsed=false end
   local bottom=0
@@ -6219,7 +6220,8 @@ function ArjUI:renderShipBridge()
     return widget
   end
   local function block(key,x,y,w,text,callback,css)
-    local html,h=wrapped(text,w)
+    local html,lines=wrapped(text,w,charW)
+    local h=lines*lineH+8
     local widget=label(key,x,y,w,h,html,callback,css)
     if tonumber(widget.fontSize)~=textSize then widget:setFontSize(textSize) end
     return y+h+4
@@ -6271,7 +6273,7 @@ function ArjUI:renderShipBridge()
           if n<math.floor(m/3) then color,condition="#ce7974","Critical" elseif n<math.floor(m*2/3) then color,condition="#d4b56e","Damaged" end
         end
         local text=layer.." "..pair(values[1],values[2]).." · "..condition
-        local html=wrapped(text,w)
+        local html=wrapped(text,w,gaugeCharW)
         label(arc[1]..layer,x,gy,w,38,html,function() self.shipSelection={arc=arc[1]}; self:renderShip() end,"color:"..color..";border:"..(selected and "2px solid #d6b679" or "1px solid #443b2c")..";")
         label(arc[1]..layer.."track",x,gy+38,w,3,"",nil,"padding:0;background-color:#302b24;border:none;")
         if n and m and m>0 then label(arc[1]..layer.."fill",x,gy+38,math.max(0,math.min(1,n/m))*w,3,"",nil,"padding:0;border:none;background-color:"..color..";") end

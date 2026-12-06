@@ -1809,3 +1809,9 @@ verifies an existing physical row survives each change. The updated survey passe
 at minimum floating width on Mudlet 5.1.2 (1280×720) and maximized on Mudlet 5.0.1
 (2732×1536 at 2×). These rechecks used disposable Linux profiles. The new font
 behavior was not run on 4.19.1, on a live server, or on a physical desktop.
+
+The Ship Table scenario also reproduced a regression at SHIP size 24 in a
+wide Bridge near its layout threshold. The fixed-size port armor gauge now
+keeps the same two-line value and condition while the ledger and Details grow.
+The regression failed before the fix in Mudlet 5.1.2 and passed after it in
+5.0.1. The before/after renders also show the rear armor and hull conditions.
