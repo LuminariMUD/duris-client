@@ -1,8 +1,13 @@
 local T=DurisTest
-local function room(zone)
+T.expectedMapRequests = {}
+local function room(zone, fetch)
+ if fetch then
+  local path = "/zones/"..zone.."/map-data"
+  T.expectedMapRequests[path] = (T.expectedMapRequests[path] or 0) + 1
+ end
  T.emit("Room.Info",{num=90010,zone=zone,name="Bronze Gate",area="Bronze Tower",exits={north=90011,["east #"]=90012}})
 end
-local cached,roomSize,wildZoom,fullPadding,pausedText
+local cached,roomSize,wildZoom,fullPadding,pausedText,timedOutMap
 local function centered()
  local container=ArjMapper.ui.zoneContainer
  local player=ArjMapper.ui.roomLabels.room_90010
@@ -10,7 +15,7 @@ local function centered()
  T.check(ArjMapper.state.zoneData[9001]==cached and ArjMapper.config.roomSize==roomSize,"header retains map cache and zoom")
 end
 T.steps({
- {name="zone",wait=.8,run=function() room(9001) end,verify=function()
+ {name="zone",wait=.8,run=function() room(9001,true) end,verify=function()
   T.check(ArjMapper.state.zoneData[9001] and ArjMapper.state.lastDisplayMode=="zone","zone fetched and shown")
   T.check(ArjMapper.state.currentRoom==90010,"current room")
   T.check(ArjMapper.state.roomDoors[90010].east,"door marker retained")
@@ -89,7 +94,7 @@ T.steps({
   room(9001)
  end},
  {name="delayed-to-wilderness",wait=1.4,run=function()
-  room(9002); room(9002)
+  room(9002,true); room(9002)
   T.emit("Room.Info",{num=0,zone=600,name="Wilderness",area="Open plains",exits={north=true,east=true}})
   T.emit("Room.Map",{map="&+G....&+W^&+G....\n&+G...&+R@&+G.....\n&+G....&+B~&+G...."})
  end,verify=function()
@@ -220,25 +225,53 @@ T.steps({
   for _,label in pairs(ArjMapper.ui.roomLabels) do T.check(label.hidden or label.auto_hidden,"deferred map labels remain covered") end
   T.check(ArjMapper.ui.zoomIn.hidden or ArjMapper.ui.zoomIn.auto_hidden,"deferred zoom control remains covered")
  end},
- {name="malformed",wait=.6,run=function() expandAlias("ui panel output restore"); room(9003) end,verify=function()
+ {name="malformed",wait=.6,run=function() expandAlias("ui panel output restore"); room(9003,true) end,verify=function()
   T.check(ArjMapper.state.zoneData[9003]==nil and ArjMapper.requests[9003]==nil,"malformed response rejected and request cleaned")
   T.check(ArjMapper.state.lastWildernessMap==nil,"retiring wilderness clears accepted payload")
   T.check(ArjMapper.state.lastDisplayMode=="zone" and not next(ArjMapper.ui.roomLabels),"failed zone does not retain prior wilderness or room labels")
  end},
- {name="http-error",wait=.6,run=function() room(9004) end,verify=function()
+ {name="http-error",wait=.6,run=function() room(9004,true) end,verify=function()
   T.check(ArjMapper.state.zoneData[9004]==nil and ArjMapper.requests[9004]==nil,"HTTP failure cleaned")
  end},
- {name="invalid-schema",wait=.6,run=function() room(9005) end,verify=function()
+ {name="invalid-schema",wait=.6,run=function() room(9005,true) end,verify=function()
   T.check(ArjMapper.state.zoneData[9005]==nil and ArjMapper.requests[9005]==nil,"invalid map schema rejected")
  end},
- {name="invalid-edge",wait=.6,run=function() room(9007) end,verify=function()
+ {name="invalid-edge",wait=.6,run=function() room(9007,true) end,verify=function()
   T.check(ArjMapper.state.zoneData[9007]==nil and ArjMapper.requests[9007]==nil,"invalid nested map field rejected")
  end},
- {name="timeout",wait=15.5,run=function() room(9006) end,verify=function()
+ {name="reload-pending-map",run=function()
+  for _, alias in ipairs({"mapper reload", "/mapreload"}) do
+   expandAlias(alias)
+   room(9002,true)
+   local previous = T.mapDownloadPaths[#T.mapDownloadPaths]
+   expandAlias(alias)
+   room(9002,true)
+   T.check(T.mapDownloadPaths[#T.mapDownloadPaths]~=previous,alias.." starts a fresh request on the next room update")
+  end
+ end},
+ {name="pause-pending-map",wait=1.5,run=function()
+  expandAlias("mapper reload")
+  room(9002,true)
+  expandAlias("mapper off")
+ end,verify=function()
+  T.check(ArjMapper.state.zoneData[9002] and not next(ArjMapper.ui.roomLabels),
+    "map response can fill the cache while paused without redrawing")
+ end},
+ {name="resume-pending-map",wait=.5,run=function() expandAlias("mapper on") end,verify=function()
+  T.check(ArjMapper.ui.roomLabels.room_90010 and not ArjMapper.ui.roomLabels.room_90010.hidden,
+    "resume displays the graph accepted while paused")
+ end},
+ {name="timeout",wait=15.5,run=function()
+  room(9006,true)
+  timedOutMap = T.mapDownloadPaths[#T.mapDownloadPaths]
+ end,verify=function()
   T.check(ArjMapper.requests[9006]==nil and ArjMapper.state.zoneData[9006]==nil,"map timeout cleans handlers and request")
  end},
- {name="recovered",wait=.6,run=function()
+ {name="recovered",wait=2.5,run=function()
   expandAlias("mapper reload")
-  room(9001)
- end,verify=function() T.check(ArjMapper.state.lastDisplayMode=="zone","recovery after reload") end}
+  room(9001,true)
+ end,verify=function()
+  T.check(ArjMapper.state.lastDisplayMode=="zone","recovery after reload")
+  T.check(not lfs.attributes(timedOutMap),"late response cannot write a file after timeout")
+ end}
 })

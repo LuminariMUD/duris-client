@@ -72,7 +72,7 @@ function T.save() saveProfile() end
 
 function T.finish(ok, err)
   T.write("result", {scenario=T.config.scenario, status=ok and "PASS" or "FAIL",
-    assertions=T.assertions, commands=T.commands, error=err})
+    assertions=T.assertions, commands=T.commands, error=err, expected_map_requests=T.expectedMapRequests})
 end
 
 function T.steps(steps)
@@ -123,12 +123,14 @@ send = function(command, echo)
   return true
 end
 T.originalDownload = downloadFile
+T.mapDownloadPaths = {}
 downloadFile = function(path, url, ...)
   local zone = url:match("^https://duris%.sbs/api/wiki/zones/(%d+/map%-data)$")
   if not zone then
     zone = "newduris/" .. assert(url:match("^https://www%.newduris%.com/api/wiki/zones/(%d+/map%-data)$"),
       "offline test attempted an unexpected map request")
   end
+  T.mapDownloadPaths[#T.mapDownloadPaths+1] = path
   return T.originalDownload(path, T.config.map_base .. zone, ...)
 end
 if T.config.scenario~="worlds" then ArjUI:gameCommand("sbs") end

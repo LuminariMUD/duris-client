@@ -799,6 +799,7 @@ local fontPanels = {
   WILDERNESS = {default=15}, -- grid text at normal map zoom
   ["PRIVATE TELLS"] = {default=9},
 }
+local mapHeaderButtonWidth = "40%"
 local fontOrder = {"GAME OUTPUT","CHAT","ROOM","PLAYERS","CHARACTER","GROUP","STATS","GEAR","SPELLS","WHO",
   "SHIP","VITALS","TANK / BUFFS","TARGET / DEBUFFS","MAP","WILDERNESS","PRIVATE TELLS"}
 
@@ -857,7 +858,8 @@ function ArjUI:applyPanelFont(name)
     self:renderShip()
   elseif name == "MAP" then
     local line = combatLineHeight(size)+2
-    self.areaLabel:resize("81%",line)
+    self.areaLabel:resize(mapHeaderButtonWidth,line)
+    self.mapSourceBtn:resize(mapHeaderButtonWidth,line)
     -- Stack the time beneath the exit buttons when the enlarged caption needs
     -- the full width of a docked map.
     local stacked = size>8
@@ -1769,6 +1771,7 @@ function ArjUI:workspaceGeometry(w,h)
 end
 
 local gameOrigins = {sbs="https://duris.sbs", newduris="https://www.newduris.com"}
+local mapSourceNames = {auto="Auto", sbs="SBS", newduris="New Duris"}
 local gameHosts = {["mud.duris.sbs"]="sbs", ["duris.sbs"]="sbs",
   ["mud.newduris.com"]="newduris", ["newduris.com"]="newduris"}
 
@@ -1780,18 +1783,52 @@ function ArjUI:resolveGame()
   self.gameReason = self.gameMode~="auto" and "profile override" or (game and "hostname" or "unrecognized host")
   local changed = self.game ~= game
   self.game, self.webOrigin = game, gameOrigins[game]
-  if changed and ArjMapper then
-    -- Another world can reuse a zone number: drop its graphs and downloads.
-    for _,request in pairs(ArjMapper.requests or {}) do request.finish() end
-    ArjMapper.state.zoneData = {}
-    ArjMapper.state.lastZoneId = nil
-  end
+  self:resolveMapSource()
+  -- Another world can reuse a zone number.
+  if changed and ArjMapper then ArjMapper:invalidateZoneData() end
   return changed
+end
+
+function ArjUI:resolveMapSource()
+  local source = self.mapSourceMode == "auto" and self.game or self.mapSourceMode
+  self.mapOrigin = gameOrigins[source]
+  if self.mapSourceBtn then
+    local selection = mapSourceNames[self.mapSourceMode]
+    if self.mapSourceMode == "auto" then
+      selection = selection .. " (" .. (mapSourceNames[self.game] or "game unknown") .. ")"
+    end
+    self.mapSourceBtn:setToolTip("Map source: " .. selection)
+  end
+end
+
+function ArjUI:setMapSource(mode)
+  local previousMode = self.mapSourceMode
+  if mode == previousMode then return end
+  self.mapSourceMode = mode
+  if not self:saveSettings() then
+    self.mapSourceMode = previousMode
+    return
+  end
+  self:resolveMapSource()
+  if ArjMapper then
+    ArjMapper:invalidateZoneData()
+    ArjMapper:reloadZone()
+  end
+end
+
+function ArjUI:showMapSourceMenu()
+  local items = {}
+  for _, mode in ipairs({"auto", "sbs", "newduris"}) do
+    local selected = mode == self.mapSourceMode and "✓  " or ""
+    items[#items+1] = {text=selected .. mapSourceNames[mode], callback=function() self:setMapSource(mode) end}
+  end
+  local button = self.mapSourceBtn
+  self:showContextMenu(items, button:get_x(), button:get_y() + button:get_height(), nil, "Map source")
 end
 
 function ArjUI:gameStatus()
   return string.format("Game: %s (%s, %s) | Maps: %s",
-    self.game or "unknown", self.gameMode, self.gameReason, self.webOrigin or "unavailable")
+    self.game or "unknown", self.gameMode, self.gameReason, self.mapOrigin or "unavailable")
 end
 
 function ArjUI:gameFile(name)
@@ -1826,7 +1863,7 @@ end
 -- An unresolved world leaves its features idle without any other sign.
 function ArjUI:noteUnknownGame()
   if self.game or not select(3,getConnectionInfo()) then return end
-  self:note("<yellow>[ArjUI] Unrecognized game host. Type <white>ui game sbs<yellow> or <white>ui game newduris<yellow> to enable zone maps, wiki links, automation and custom commands.")
+  self:note("<yellow>[ArjUI] Unrecognized game host. Type <white>ui game sbs<yellow> or <white>ui game newduris<yellow> to select the game for wiki links, automation and custom commands. Use ND / SBS in MAP to choose a map source.")
 end
 
 function ArjUI:gameCommand(mode)
@@ -1970,7 +2007,7 @@ function ArjUI:init()
   self.globeBtn:setOnLeave(function() if self.globeBtn then self.globeBtn:setCursor("Arrow") end end)
   
   -- Area label (next to globe)
-  self.areaLabel = Geyser.Label:new({ name = "ArjUI_AreaLabel", x = "16%", y = 1, width = "81%", height = 18 }, self.mapSection)
+  self.areaLabel = Geyser.Label:new({ name = "ArjUI_AreaLabel", x = "16%", y = 1, width = mapHeaderButtonWidth, height = 18 }, self.mapSection)
   styleSafe(self.areaLabel, self.styles.areaName)
   labelSet(self.areaLabel, "Unknown Area")
   self.areaLabel:setClickCallback(function()
@@ -1983,7 +2020,23 @@ function ArjUI:init()
     if self.areaLabel then styleSafe(self.areaLabel, self.styles.areaName); self.areaLabel:setCursor("Arrow") end
   end)
 
-  -- Map - below globe and area label (with clipping to prevent overflow)
+  self.mapSourceBtn = Geyser.Label:new({
+    name = "ArjUI_MapSourceBtn", x = "57%", y = 1, width = mapHeaderButtonWidth, height = 18,
+  }, self.mapSection)
+  styleSafe(self.mapSourceBtn, self.styles.areaName)
+  labelSet(self.mapSourceBtn, "ND / SBS")
+  self.mapSourceBtn:setClickCallback(function() self:showMapSourceMenu() end)
+  self.mapSourceBtn:setOnEnter(function()
+    styleSafe(self.mapSourceBtn, self.styles.areaNameHover)
+    self.mapSourceBtn:setCursor("PointingHand")
+  end)
+  self.mapSourceBtn:setOnLeave(function()
+    styleSafe(self.mapSourceBtn, self.styles.areaName)
+    self.mapSourceBtn:setCursor("Arrow")
+  end)
+  self:resolveMapSource()
+
+  -- Map - below the header (with clipping to prevent overflow)
   self.mapWrap = makePanel(self.mapSection, "ArjUI_MapWrap", "3%", 22, "94%", "100%-44px", self.styles.panel)
   self.mapWrap:setStyleSheet("background-color: #0a0908; border: 2px solid #5a4b37; border-top: 2px solid #8c6e46; border-radius: 4px; overflow: hidden;")
   self.mapper = Geyser.Label:new({ name = "ArjUI_Mapper", x = "2%", y = "2%", width = "96%", height = "96%" }, self.mapWrap)
@@ -5449,6 +5502,7 @@ function ArjUI:loadSettings()
   for k, v in pairs(self.settingsDefaults) do self.settings[k] = v end
   local data=self:readProfileJSON(getMudletHomeDir().."/arjui_settings.json")
   self.gameMode = data and gameOrigins[data.gameMode] and data.gameMode or "auto"
+  self.mapSourceMode = data and gameOrigins[data.mapSourceMode] and data.mapSourceMode or "auto"
   self.sound = self:normalizeSound(data and data.sound)
   self.music = self:normalizeMusic(data and data.music)
   if data then
@@ -5472,6 +5526,7 @@ function ArjUI:saveSettings()
   local path = getMudletHomeDir() .. "/arjui_settings.json"
   local data = {}; for key,value in pairs(self.settings or self.settingsDefaults) do data[key]=value end
   data.gameMode=self.gameMode
+  data.mapSourceMode=self.mapSourceMode
   data.shipMode=self.shipMode or "bridge"
   if self.f3Paused then data.f3Paused = true end
   data.outputFontSize = normalizeFont("GAME OUTPUT",self.outputFontSize)

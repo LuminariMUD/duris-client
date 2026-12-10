@@ -17,8 +17,10 @@ end
 ArjUI.initialDataRequested=false
 ArjUI:onLoginDetected() -- Pending time query must be canceled by uninstall.
 ArjAuto:after(.3, function() send("UNEXPECTED-after-uninstall") end)
+ArjUI:setMapSource("newduris")
 T.emit("Room.Info",{num=90010,zone=9002,name="Pending download",exits={}})
 T.check(ArjMapper.requests[9002]~=nil,"map download pending before uninstall")
+local unfinishedMap = T.mapDownloadPaths[#T.mapDownloadPaths]
 local aliasIds={}
 for _,id in ipairs(ArjAuto.aliases) do aliasIds[#aliasIds+1]=id end
 local triggerIds={}
@@ -49,6 +51,7 @@ tempTimer(1.3,function()
   for _,id in ipairs(triggerIds) do T.check(exists(id,"trigger")==0,"removed trigger "..id) end
   T.check(#T.commands==0,"no delayed commands after uninstall")
   T.check(not next(ArjMapper.requests) and not ArjMapper.ui.zoneContainer,"late download leaves no handlers or widgets")
+  T.check(not lfs.attributes(unfinishedMap),"late download cannot write a file after uninstall")
   assert(installPackage(T.run.."/duris-client.mpackage"))
  end,debug.traceback)
  if not ok then T.finish(false,err); return end
@@ -58,6 +61,7 @@ tempTimer(1.3,function()
    T.check(#ArjUI.eventHandlers==handlers,"replacement has exactly one set of handlers")
    T.check(ArjUI.frameArt and ArjUI.backdrop and ArjUI.backdrop.hidden,"reinstall owns one quiet decorative tree")
    T.check(ArjUI.settings.compactHeader==true,"reinstall loads saved compact preference before layout")
+   T.check(ArjUI.game=="sbs" and ArjUI.mapSourceMode=="newduris","reinstall restores independent game and map choices")
    assert(loadfile(getMudletHomeDir().."/Duris Test Companion/fixtures/lowhp.lua"))()
   end,debug.traceback)
   T.finish(ok,err)

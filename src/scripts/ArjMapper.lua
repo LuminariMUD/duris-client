@@ -766,7 +766,7 @@ function ArjMapper:renderZoneMap()
         if not self.renderTimer then
             self.renderTimer = tempTimer(0.25, function()
                 self.renderTimer = nil
-                self:renderZoneMap()
+                if self.state.enabled then self:renderZoneMap() end
             end)
         end
         return
@@ -811,6 +811,11 @@ function ArjMapper:renderZoneMap()
         end
     end
     
+    if not playerNode and ArjUI.mapOrigin ~= ArjUI.webOrigin then
+        self:clearZoneDisplay()
+        self.ui.zoneContainer:echo("<center><br/><br/><font color='#888'>Room missing<br/>from this map</font></center>")
+        return
+    end
     self.state.currentZ = playerGZ
 
     local containerW = self.ui.zoneContainer:get_width() or 250
@@ -1104,8 +1109,19 @@ local function validZoneData(data)
     return true
 end
 
+function ArjMapper:cancelZoneRequests()
+    for _, request in pairs(self.requests or {}) do request.finish() end
+    self.requests = {}
+end
+
+function ArjMapper:invalidateZoneData()
+    self:cancelZoneRequests()
+    self.state.zoneData = {}
+    self.state.lastZoneId = nil
+end
+
 function ArjMapper:fetchZoneData(zoneId, callback)
-    if not zoneId or not ArjUI.webOrigin then return end
+    if not zoneId or not ArjUI.mapOrigin then return end
 
     if self.state.zoneData[zoneId] then
         if callback then callback(self.state.zoneData[zoneId]) end
@@ -1116,8 +1132,15 @@ function ArjMapper:fetchZoneData(zoneId, callback)
     if self.requests[zoneId] then return end
     self.requestSerial = (self.requestSerial or 0) + 1
 
-    local url = ArjUI.webOrigin .. "/api/wiki/zones/" .. tostring(zoneId) .. "/map-data"
-    local tempFile = getMudletHomeDir() .. "/arjmapper_zone_" .. zoneId .. "_" .. self.requestSerial .. ".json"
+    local url = ArjUI.mapOrigin .. "/api/wiki/zones/" .. tostring(zoneId) .. "/map-data"
+    -- Mudlet opens the destination after the HTTP reply arrives. Removing the
+    -- private directory at timeout or cancellation prevents a later file write.
+    local downloadDir = string.format("%s/arjmapper-map-%.0f-%d", getMudletHomeDir(), getEpoch() * 1000, self.requestSerial)
+    if not lfs.mkdir(downloadDir) then
+        self:out("<yellow>[Mapper]<reset> Could not create a zone download directory\n")
+        return
+    end
+    local tempFile = downloadDir .. "/map.json"
     local request = {}
     self.requests[zoneId] = request
     function request.finish()
@@ -1126,41 +1149,44 @@ function ArjMapper:fetchZoneData(zoneId, callback)
         if request.success then killAnonymousEventHandler(request.success) end
         if request.failure then killAnonymousEventHandler(request.failure) end
         if request.timeout then killTimer(request.timeout) end
-        self.requests[zoneId] = nil
+        if self.requests[zoneId] == request then self.requests[zoneId] = nil end
         os.remove(tempFile)
+        lfs.rmdir(downloadDir)
     end
 
-    request.success = registerAnonymousEventHandler("sysDownloadDone", function(event, filename)
-        if filename == tempFile and self.requests[zoneId] == request then
-            local data
-            local file = io.open(filename, "r")
-            if file then
-                local content = file:read("*a")
-                file:close()
-                local ok, decoded = pcall(yajl.to_value, content)
-                if ok and validZoneData(decoded) then data = decoded end
-            end
-            request.finish()
-            if not data then
-                self:out("<yellow>[Mapper]<reset> Invalid zone map response\n")
-                return
-            end
-            self.state.zoneData[zoneId] = data
-            self:out(string.format("<green>[Mapper]<reset> Zone %s: %d rooms\n", tostring(zoneId), #data.nodes))
-            -- A delayed zone response must not replace a newer wilderness map.
-            if callback and self.state.currentZone == zoneId and not self.state.inWilderness then callback(data) end
+    request.success = registerAnonymousEventHandler("sysDownloadDone", function(_, filename)
+        if filename ~= tempFile or self.requests[zoneId] ~= request then return end
+        local data
+        local file = io.open(filename, "r")
+        if file then
+            local content = file:read("*a")
+            file:close()
+            local ok, decoded = pcall(yajl.to_value, content)
+            if ok and validZoneData(decoded) then data = decoded end
+        end
+        request.finish()
+        if not data then
+            self:out("<yellow>[Mapper]<reset> Invalid zone map response\n")
+            return
+        end
+        self.state.zoneData[zoneId] = data
+        self:out(string.format("<green>[Mapper]<reset> Zone %s: %d rooms\n", tostring(zoneId), #data.nodes))
+        -- Cache delayed replies, but only paint the active, unpaused zone.
+        if callback and self.state.enabled and self.state.currentZone == zoneId and not self.state.inWilderness then
+            callback(data)
         end
     end)
 
-    request.failure = registerAnonymousEventHandler("sysDownloadError", function(event, err, filename)
-        if filename == tempFile then
-            request.finish()
-            self:out("<yellow>[Mapper]<reset> Zone fetch failed\n")
-        end
+    local function fail(message)
+        if self.requests[zoneId] ~= request then return end
+        request.finish()
+        self:out(message)
+    end
+    request.failure = registerAnonymousEventHandler("sysDownloadError", function(_, _, filename)
+        if filename == tempFile then fail("<yellow>[Mapper]<reset> Zone fetch failed\n") end
     end)
     request.timeout = tempTimer(15, function()
-        request.finish()
-        self:out("<yellow>[Mapper]<reset> Zone fetch timed out; move or look to retry\n")
+        fail("<yellow>[Mapper]<reset> Zone fetch timed out; move or look to retry\n")
     end)
     local ok = downloadFile(tempFile, url)
     if not ok then request.finish() end
@@ -1236,7 +1262,7 @@ end
 
 function ArjMapper:reloadZone()
     local zoneId = self.state.currentZone
-    if not zoneId or self.state.inWilderness then return end
+    if not self.state.enabled or not zoneId or self.state.inWilderness then return end
     self:showZoneMap()
     self:fetchZoneData(zoneId, function() self:showZoneMap() end)
 end
@@ -1345,8 +1371,10 @@ function ArjMapper:setupAliases()
         local cmd = (matches[2] or ""):lower()
 
         if cmd == "on" then
+            local resumeZone = not ArjMapper.state.enabled and ArjMapper.state.lastDisplayMode == "zone"
             ArjMapper.state.enabled = true
             ArjMapper:out("<green>[Mapper]<reset> Enabled\n")
+            if resumeZone then ArjMapper:reloadZone() end
 
         elseif cmd == "off" then
             ArjMapper.state.enabled = false
@@ -1403,8 +1431,7 @@ function ArjMapper:setupAliases()
             ArjMapper:showLegend()
 
         elseif cmd == "reload" then
-            ArjMapper.state.zoneData = {}
-            ArjMapper.state.lastZoneId = nil
+            ArjMapper:invalidateZoneData()
             ArjMapper:clearZoneDisplay()
             ArjMapper:out("<cyan>[Mapper]<reset> Cache cleared\n")
 
@@ -1430,7 +1457,7 @@ function ArjMapper:setupAliases()
     
     -- Alias to reload/refresh map layout
     self.reloadAlias = tempAlias("^/mapreload$", function()
-        ArjMapper.state.zoneData = {}
+        ArjMapper:invalidateZoneData()
         ArjMapper:clearZoneDisplay()
         ArjMapper:out("<cyan>[Mapper]<reset> Cache cleared. Move or 'look' to reload.\n")
     end)
@@ -1463,8 +1490,7 @@ function ArjMapper:kill()
     if self.viewportTimer then killTimer(self.viewportTimer); self.viewportTimer=nil end
     if self.initTimer then killTimer(self.initTimer); self.initTimer = nil end
     if self.renderTimer then killTimer(self.renderTimer); self.renderTimer = nil end
-    for _, request in pairs(self.requests or {}) do request.finish() end
-    self.requests = {}
+    self:cancelZoneRequests()
     for _, h in ipairs(self.handlers) do killAnonymousEventHandler(h) end
     self.handlers = {}
     if self.alias then killAlias(self.alias); self.alias = nil end
@@ -1482,8 +1508,7 @@ function ArjMapper:resetSession()
     if self.viewportTimer then killTimer(self.viewportTimer); self.viewportTimer=nil end
     self.state.lastWildernessMap=nil
     if self.renderTimer then killTimer(self.renderTimer); self.renderTimer = nil end
-    for _, request in pairs(self.requests or {}) do request.finish() end
-    self.requests = {}
+    self:cancelZoneRequests()
     self.state.currentRoom, self.state.currentZone, self.state.currentCoords = nil, nil, nil
     self.state.inWilderness = false
     self.state.roomDoors, self.state.visitedRooms = {}, {}
