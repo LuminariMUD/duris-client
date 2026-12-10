@@ -316,12 +316,12 @@ def session(run):
         if config["scenario"] == "wrap-survey" and result["status"] == "PASS":
             verify_wrap_screenshots(run, result)
         if config["scenario"] == "maps":
-            expected = {f"/zones/{zone}/map-data": count for zone, count in [(9001,2),(9002,1),(9003,1),(9004,1),(9005,1),(9006,1),(9007,1)]}
+            expected = result.get("expected_map_requests")
             observed = {path: map_server.requests.count(path) for path in set(map_server.requests)}
             result["map_requests"] = observed
-            if observed != expected:
+            if result["status"] == "PASS" and observed != expected:
                 result["status"] = "FAIL"
-                result["error"] = "Unexpected map requests: " + str(observed)
+                result["error"] = f"Unexpected map requests. Expected {expected}, got {observed}."
         # Keep the main buffer and a real editor Errors-view capture for review.
         enter(wid, "lua DurisTest.save()")
         if config["scenario"] in {"lifecycle", "layout"} and result["status"] == "PASS":

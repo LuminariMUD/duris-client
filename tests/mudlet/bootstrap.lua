@@ -72,7 +72,7 @@ function T.save() saveProfile() end
 
 function T.finish(ok, err)
   T.write("result", {scenario=T.config.scenario, status=ok and "PASS" or "FAIL",
-    assertions=T.assertions, commands=T.commands, error=err})
+    assertions=T.assertions, commands=T.commands, error=err, expected_map_requests=T.expectedMapRequests})
 end
 
 function T.steps(steps)
