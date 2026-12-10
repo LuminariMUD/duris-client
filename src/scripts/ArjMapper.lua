@@ -766,7 +766,7 @@ function ArjMapper:renderZoneMap()
         if not self.renderTimer then
             self.renderTimer = tempTimer(0.25, function()
                 self.renderTimer = nil
-                self:renderZoneMap()
+                if self.state.enabled then self:renderZoneMap() end
             end)
         end
         return
@@ -1171,8 +1171,10 @@ function ArjMapper:fetchZoneData(zoneId, callback)
         end
         self.state.zoneData[zoneId] = data
         self:out(string.format("<green>[Mapper]<reset> Zone %s: %d rooms\n", tostring(zoneId), #data.nodes))
-        -- A delayed zone response must not replace a newer wilderness map.
-        if callback and self.state.currentZone == zoneId and not self.state.inWilderness then callback(data) end
+        -- Cache delayed replies, but only paint the active, unpaused zone.
+        if callback and self.state.enabled and self.state.currentZone == zoneId and not self.state.inWilderness then
+            callback(data)
+        end
     end)
 
     local function fail(message)
@@ -1260,7 +1262,7 @@ end
 
 function ArjMapper:reloadZone()
     local zoneId = self.state.currentZone
-    if not zoneId or self.state.inWilderness then return end
+    if not self.state.enabled or not zoneId or self.state.inWilderness then return end
     self:showZoneMap()
     self:fetchZoneData(zoneId, function() self:showZoneMap() end)
 end
@@ -1369,8 +1371,10 @@ function ArjMapper:setupAliases()
         local cmd = (matches[2] or ""):lower()
 
         if cmd == "on" then
+            local resumeZone = not ArjMapper.state.enabled and ArjMapper.state.lastDisplayMode == "zone"
             ArjMapper.state.enabled = true
             ArjMapper:out("<green>[Mapper]<reset> Enabled\n")
+            if resumeZone then ArjMapper:reloadZone() end
 
         elseif cmd == "off" then
             ArjMapper.state.enabled = false

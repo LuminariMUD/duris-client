@@ -357,7 +357,7 @@ real Mudlet when changing fonts or measurements.
 | --- | --- |
 | Exit label | Sends the corresponding direction. Closed and locked doors receive distinct styles. |
 | World icon / area name | Opens the connected game's world map / current zone's wiki page. |
-| ND / SBS | Chooses Auto, SBS, or New Duris for zone map downloads. A change reloads the current zone. |
+| ND / SBS | Chooses Auto, SBS, or New Duris for zone map downloads. A change reloads the current zone when the mapper is active. |
 | Time display | Sends `time`. |
 | Character tab | Selects a view. Click STATS, WHO or SHIP again to refresh. |
 | ROOM tabs | Switch between the live MOBS and ITEMS lists. |
@@ -517,6 +517,9 @@ data available. The MAP header saves a separate map source preference. **Auto**
 follows the selected game. An explicit source also works when the game host is
 unrecognized. Switching worlds or changing the map source clears the graph
 cache and retires outstanding downloads before the current zone reloads.
+While `mapper off` is active, the display stays frozen and a saved source
+change takes effect on `mapper on`. A response can fill the cache during a
+pause and display when mapping resumes.
 When a map from another source lacks the current room, the panel displays
 that status in place of the map. The mapper builds a local room view around the
 current position. Bronze rooms/passages, a coral player marker, door colors,
@@ -539,11 +542,12 @@ The map's zoom
 buttons affect its text size in this mode. In zone mode, buttons adjust room
 size from 8 to 24; the separate `mapper size` command accepts 8–20.
 
-A zone request has a 15-second timeout and cleans up its temporary file and
-download handlers. Invalid or failed responses report an error; a previous
-zone must not remain displayed as the new one. Delayed zone downloads must
-not replace a newer wilderness view. `mapper reload` clears the cache; move
-or use `look` to obtain fresh room data and retry.
+A zone request has a 15-second timeout. Completion and cancellation remove
+the private download directory and request handlers. Invalid or failed
+responses report an error; a previous zone must not remain displayed as the
+new one. Delayed zone downloads must not replace a newer wilderness view.
+`mapper reload` and `/mapreload` clear the cache and retire pending requests.
+Move or use `look` to request a fresh map.
 
 ## State, persistence, and lifecycle
 

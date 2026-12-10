@@ -244,6 +244,18 @@ T.steps({
    T.check(T.mapDownloadPaths[#T.mapDownloadPaths]~=previous,alias.." starts a fresh request on the next room update")
   end
  end},
+ {name="pause-pending-map",wait=1.5,run=function()
+  expandAlias("mapper reload")
+  room(9002)
+  expandAlias("mapper off")
+ end,verify=function()
+  T.check(ArjMapper.state.zoneData[9002] and not next(ArjMapper.ui.roomLabels),
+    "map response can fill the cache while paused without redrawing")
+ end},
+ {name="resume-pending-map",wait=.5,run=function() expandAlias("mapper on") end,verify=function()
+  T.check(ArjMapper.ui.roomLabels.room_90010 and not ArjMapper.ui.roomLabels.room_90010.hidden,
+    "resume displays the graph accepted while paused")
+ end},
  {name="timeout",wait=15.5,run=function()
   room(9006)
   timedOutMap = T.mapDownloadPaths[#T.mapDownloadPaths]

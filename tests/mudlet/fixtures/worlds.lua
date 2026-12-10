@@ -14,7 +14,7 @@ local function selectSource(row)
   return {{type="click", x=menu:get_x()+2+item:get_x()+20, y=menu:get_y()+22+item:get_y()+10}}
 end
 local function openSources() return {T.click(ArjUI.mapSourceBtn)} end
-local retiredFile
+local retiredFile, pausedDownloads, pausedLabel
 local function links() return {T.click(ArjUI.globeBtn),T.click(ArjUI.areaLabel)} end
 T.steps({
   {name="unknown",run=function()
@@ -118,6 +118,19 @@ T.steps({
     T.check(ArjUI.mapSourceMode=="auto" and ArjUI.game=="sbs","Auto was restored without changing the game")
   end,wait=.5,verify=function()
     T.check(ArjMapper.state.zoneData[9001].nodes[1].name=="Bronze Gate","Auto reloads from SBS")
+    pausedLabel = ArjMapper.ui.roomLabels.room_90010
+    pausedDownloads = #T.mapDownloadPaths
+    expandAlias("mapper off")
+  end,actions=openSources},
+  {name="select-new-duris-while-paused",run=function() end,actions=function() return selectSource(3) end},
+  {name="map-source-stays-paused",run=function()
+    T.check(ArjUI.mapSourceMode=="newduris" and ArjUI.game=="sbs","paused choice is saved independently")
+    T.check(#T.mapDownloadPaths==pausedDownloads and ArjMapper.ui.roomLabels.room_90010==pausedLabel
+      and not pausedLabel.hidden,"selecting a map source leaves the paused map visible and starts no download")
+    expandAlias("mapper on")
+  end,wait=.65,verify=function()
+    T.check(ArjMapper.state.zoneData[9001].nodes[1].name=="New Duris Gate",
+      "resume reloads the current zone using the saved choice")
     getConnectionInfo,openUrl=originalInfo,originalOpen
   end},
 })
