@@ -1427,8 +1427,7 @@ function ArjMapper:setupAliases()
             ArjMapper:showLegend()
 
         elseif cmd == "reload" then
-            ArjMapper.state.zoneData = {}
-            ArjMapper.state.lastZoneId = nil
+            ArjMapper:invalidateZoneData()
             ArjMapper:clearZoneDisplay()
             ArjMapper:out("<cyan>[Mapper]<reset> Cache cleared\n")
 
@@ -1454,7 +1453,7 @@ function ArjMapper:setupAliases()
     
     -- Alias to reload/refresh map layout
     self.reloadAlias = tempAlias("^/mapreload$", function()
-        ArjMapper.state.zoneData = {}
+        ArjMapper:invalidateZoneData()
         ArjMapper:clearZoneDisplay()
         ArjMapper:out("<cyan>[Mapper]<reset> Cache cleared. Move or 'look' to reload.\n")
     end)

@@ -234,6 +234,16 @@ T.steps({
  {name="invalid-edge",wait=.6,run=function() room(9007) end,verify=function()
   T.check(ArjMapper.state.zoneData[9007]==nil and ArjMapper.requests[9007]==nil,"invalid nested map field rejected")
  end},
+ {name="reload-pending-map",run=function()
+  for _, alias in ipairs({"mapper reload", "/mapreload"}) do
+   expandAlias(alias)
+   room(9002)
+   local previous = T.mapDownloadPaths[#T.mapDownloadPaths]
+   expandAlias(alias)
+   room(9002)
+   T.check(T.mapDownloadPaths[#T.mapDownloadPaths]~=previous,alias.." starts a fresh request on the next room update")
+  end
+ end},
  {name="timeout",wait=15.5,run=function()
   room(9006)
   timedOutMap = T.mapDownloadPaths[#T.mapDownloadPaths]
