@@ -811,6 +811,11 @@ function ArjMapper:renderZoneMap()
         end
     end
     
+    if not playerNode and ArjUI.mapOrigin ~= ArjUI.webOrigin then
+        self:clearZoneDisplay()
+        self.ui.zoneContainer:echo("<center><br/><br/><font color='#888'>Room missing<br/>from this map</font></center>")
+        return
+    end
     self.state.currentZ = playerGZ
 
     local containerW = self.ui.zoneContainer:get_width() or 250
@@ -1104,8 +1109,15 @@ local function validZoneData(data)
     return true
 end
 
+function ArjMapper:invalidateZoneData()
+    -- Detached downloads can still finish on disk. Their handlers only clean up.
+    self.requests = {}
+    self.state.zoneData = {}
+    self.state.lastZoneId = nil
+end
+
 function ArjMapper:fetchZoneData(zoneId, callback)
-    if not zoneId or not ArjUI.webOrigin then return end
+    if not zoneId or not ArjUI.mapOrigin then return end
 
     if self.state.zoneData[zoneId] then
         if callback then callback(self.state.zoneData[zoneId]) end
@@ -1116,22 +1128,27 @@ function ArjMapper:fetchZoneData(zoneId, callback)
     if self.requests[zoneId] then return end
     self.requestSerial = (self.requestSerial or 0) + 1
 
-    local url = ArjUI.webOrigin .. "/api/wiki/zones/" .. tostring(zoneId) .. "/map-data"
+    local url = ArjUI.mapOrigin .. "/api/wiki/zones/" .. tostring(zoneId) .. "/map-data"
     local tempFile = getMudletHomeDir() .. "/arjmapper_zone_" .. zoneId .. "_" .. self.requestSerial .. ".json"
     local request = {}
     self.requests[zoneId] = request
+    self.downloads[request] = true
     function request.finish()
         if request.done then return end
         request.done = true
         if request.success then killAnonymousEventHandler(request.success) end
         if request.failure then killAnonymousEventHandler(request.failure) end
         if request.timeout then killTimer(request.timeout) end
-        self.requests[zoneId] = nil
+        if self.requests[zoneId] == request then self.requests[zoneId] = nil end
+        self.downloads[request] = nil
         os.remove(tempFile)
     end
 
-    request.success = registerAnonymousEventHandler("sysDownloadDone", function(event, filename)
-        if filename == tempFile and self.requests[zoneId] == request then
+    request.success = registerAnonymousEventHandler("sysDownloadDone", function(_, filename)
+        if filename ~= tempFile then return end
+        if self.requests[zoneId] ~= request then
+            request.finish()
+        else
             local data
             local file = io.open(filename, "r")
             if file then
@@ -1152,15 +1169,16 @@ function ArjMapper:fetchZoneData(zoneId, callback)
         end
     end)
 
-    request.failure = registerAnonymousEventHandler("sysDownloadError", function(event, err, filename)
-        if filename == tempFile then
-            request.finish()
-            self:out("<yellow>[Mapper]<reset> Zone fetch failed\n")
-        end
+    local function fail(message)
+        local active = self.requests[zoneId] == request
+        request.finish()
+        if active then self:out(message) end
+    end
+    request.failure = registerAnonymousEventHandler("sysDownloadError", function(_, _, filename)
+        if filename == tempFile then fail("<yellow>[Mapper]<reset> Zone fetch failed\n") end
     end)
     request.timeout = tempTimer(15, function()
-        request.finish()
-        self:out("<yellow>[Mapper]<reset> Zone fetch timed out; move or look to retry\n")
+        fail("<yellow>[Mapper]<reset> Zone fetch timed out; move or look to retry\n")
     end)
     local ok = downloadFile(tempFile, url)
     if not ok then request.finish() end
@@ -1463,8 +1481,8 @@ function ArjMapper:kill()
     if self.viewportTimer then killTimer(self.viewportTimer); self.viewportTimer=nil end
     if self.initTimer then killTimer(self.initTimer); self.initTimer = nil end
     if self.renderTimer then killTimer(self.renderTimer); self.renderTimer = nil end
-    for _, request in pairs(self.requests or {}) do request.finish() end
-    self.requests = {}
+    for request in pairs(self.downloads or {}) do request.finish() end
+    self.requests, self.downloads = {}, {}
     for _, h in ipairs(self.handlers) do killAnonymousEventHandler(h) end
     self.handlers = {}
     if self.alias then killAlias(self.alias); self.alias = nil end
@@ -1482,8 +1500,8 @@ function ArjMapper:resetSession()
     if self.viewportTimer then killTimer(self.viewportTimer); self.viewportTimer=nil end
     self.state.lastWildernessMap=nil
     if self.renderTimer then killTimer(self.renderTimer); self.renderTimer = nil end
-    for _, request in pairs(self.requests or {}) do request.finish() end
-    self.requests = {}
+    for request in pairs(self.downloads or {}) do request.finish() end
+    self.requests, self.downloads = {}, {}
     self.state.currentRoom, self.state.currentZone, self.state.currentCoords = nil, nil, nil
     self.state.inWilderness = false
     self.state.roomDoors, self.state.visitedRooms = {}, {}

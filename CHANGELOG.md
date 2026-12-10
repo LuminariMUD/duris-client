@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.20.0 - 2026-12-10
+
+- Click **ND / SBS** beside the zone name in MAP to choose **Auto**, **SBS**, or **New Duris** for zone maps. The choice is saved per profile and reloads the current zone without switching your game.
+
 ## 2.19.0 - 2026-12-06
 
 - Choose **Panels → Text size** to adjust a named panel or CHARACTER tab. Each setting is saved. `ui font list` shows the names and current sizes, and `ui font chat 16` sets CHAT to 16.

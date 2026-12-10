@@ -1815,3 +1815,20 @@ wide Bridge near its layout threshold. The fixed-size port armor gauge now
 keeps the same two-line value and condition while the ledger and Details grow.
 The regression failed before the fix in Mudlet 5.1.2 and passed after it in
 5.0.1. The before/after renders also show the rear armor and hull conditions.
+
+## 2026-12-10 MAP source selection
+
+The `worlds` scenario used a disposable Mudlet 5.1.2 profile at 1280×720.
+Native clicks opened **ND / SBS** and exercised all three map choices.
+The simulated SBS profile connected by IP and immediately fetched New Duris
+zone data without changing its game, character, or combat totals. Reloading
+profile settings restored both choices. A late SBS response for the same
+zone was discarded and its temporary file was removed. An alternate graph
+without the current room displayed the missing-room status.
+
+Reviewed the two header buttons, dropdown, alternate zone graph, missing-room
+status, and Errors view. The controls and status fit at the tested size, and
+the Errors view was empty. The local visual run is
+`~/.local/share/duris-client-dev/map-api-selector-visual/20261210T200550Z-7f5fbd78-worlds`.
+This run used loopback map responses. Live gameplay, physical desktop DPI,
+and Mudlet 4.19.1 were untested for this change.

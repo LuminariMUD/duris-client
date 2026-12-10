@@ -9,7 +9,7 @@
   "offline": {
     "newduris-wire": "Rust gateway bootstrap, reports, text-owned paging and scoped room actions",
     "game-session": "New Duris roster, same-character re-entry, timer cancellation and world-specific commands",
-    "worlds": "World detection, profile override, wiki links and delayed cross-world map downloads",
+    "worlds": "World detection, wiki links, saved map source control and delayed downloads",
     "protocol": "Versioned time/session/combat/items, lossless scopes, staged/nested lists, chat links and actual link activation",
     "protocol-wire": "Production versioned contract fixtures through real Telnet/GMCP negotiation, scopes, damage and GEAR views",
     "ship-table": "Captain's Table visual modes, arc inspection, copy/reference actions, coalesced rendering, widget reuse and hidden/covered lifecycle",

@@ -22,6 +22,8 @@ class MapServer:
                 zone = self.path.split("/")[-2]
                 if zone == "9002":
                     time.sleep(1)
+                if zone == "9008" and "/newduris/" not in self.path:
+                    time.sleep(3)
                 if zone == "9006":
                     time.sleep(17)
                 if zone == "9004":
@@ -35,7 +37,7 @@ class MapServer:
                     data = b'{"nodes":[{"id":90010}],"edges":[{"from":90010,"to":90011,"direction":42}]}'
                 else:
                     data = (Path(__file__).parent / "fixtures/zone.json").read_bytes()
-                if "/newduris/" in self.path and zone == "9001":
+                if "/newduris/" in self.path and zone in {"9001", "9008"}:
                     data = data.replace(b"Bronze Gate", b"New Duris Gate")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
