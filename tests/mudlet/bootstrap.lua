@@ -123,12 +123,14 @@ send = function(command, echo)
   return true
 end
 T.originalDownload = downloadFile
+T.mapDownloadPaths = {}
 downloadFile = function(path, url, ...)
   local zone = url:match("^https://duris%.sbs/api/wiki/zones/(%d+/map%-data)$")
   if not zone then
     zone = "newduris/" .. assert(url:match("^https://www%.newduris%.com/api/wiki/zones/(%d+/map%-data)$"),
       "offline test attempted an unexpected map request")
   end
+  T.mapDownloadPaths[#T.mapDownloadPaths+1] = path
   return T.originalDownload(path, T.config.map_base .. zone, ...)
 end
 if T.config.scenario~="worlds" then ArjUI:gameCommand("sbs") end

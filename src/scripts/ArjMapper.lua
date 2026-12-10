@@ -1109,9 +1109,13 @@ local function validZoneData(data)
     return true
 end
 
-function ArjMapper:invalidateZoneData()
-    -- Detached downloads can still finish on disk. Their handlers only clean up.
+function ArjMapper:cancelZoneRequests()
+    for _, request in pairs(self.requests or {}) do request.finish() end
     self.requests = {}
+end
+
+function ArjMapper:invalidateZoneData()
+    self:cancelZoneRequests()
     self.state.zoneData = {}
     self.state.lastZoneId = nil
 end
@@ -1129,10 +1133,16 @@ function ArjMapper:fetchZoneData(zoneId, callback)
     self.requestSerial = (self.requestSerial or 0) + 1
 
     local url = ArjUI.mapOrigin .. "/api/wiki/zones/" .. tostring(zoneId) .. "/map-data"
-    local tempFile = getMudletHomeDir() .. "/arjmapper_zone_" .. zoneId .. "_" .. self.requestSerial .. ".json"
+    -- Mudlet opens the destination after the HTTP reply arrives. Removing the
+    -- private directory at timeout or cancellation prevents a later file write.
+    local downloadDir = string.format("%s/arjmapper-map-%.0f-%d", getMudletHomeDir(), getEpoch() * 1000, self.requestSerial)
+    if not lfs.mkdir(downloadDir) then
+        self:out("<yellow>[Mapper]<reset> Could not create a zone download directory\n")
+        return
+    end
+    local tempFile = downloadDir .. "/map.json"
     local request = {}
     self.requests[zoneId] = request
-    self.downloads[request] = true
     function request.finish()
         if request.done then return end
         request.done = true
@@ -1140,39 +1150,35 @@ function ArjMapper:fetchZoneData(zoneId, callback)
         if request.failure then killAnonymousEventHandler(request.failure) end
         if request.timeout then killTimer(request.timeout) end
         if self.requests[zoneId] == request then self.requests[zoneId] = nil end
-        self.downloads[request] = nil
         os.remove(tempFile)
+        lfs.rmdir(downloadDir)
     end
 
     request.success = registerAnonymousEventHandler("sysDownloadDone", function(_, filename)
-        if filename ~= tempFile then return end
-        if self.requests[zoneId] ~= request then
-            request.finish()
-        else
-            local data
-            local file = io.open(filename, "r")
-            if file then
-                local content = file:read("*a")
-                file:close()
-                local ok, decoded = pcall(yajl.to_value, content)
-                if ok and validZoneData(decoded) then data = decoded end
-            end
-            request.finish()
-            if not data then
-                self:out("<yellow>[Mapper]<reset> Invalid zone map response\n")
-                return
-            end
-            self.state.zoneData[zoneId] = data
-            self:out(string.format("<green>[Mapper]<reset> Zone %s: %d rooms\n", tostring(zoneId), #data.nodes))
-            -- A delayed zone response must not replace a newer wilderness map.
-            if callback and self.state.currentZone == zoneId and not self.state.inWilderness then callback(data) end
+        if filename ~= tempFile or self.requests[zoneId] ~= request then return end
+        local data
+        local file = io.open(filename, "r")
+        if file then
+            local content = file:read("*a")
+            file:close()
+            local ok, decoded = pcall(yajl.to_value, content)
+            if ok and validZoneData(decoded) then data = decoded end
         end
+        request.finish()
+        if not data then
+            self:out("<yellow>[Mapper]<reset> Invalid zone map response\n")
+            return
+        end
+        self.state.zoneData[zoneId] = data
+        self:out(string.format("<green>[Mapper]<reset> Zone %s: %d rooms\n", tostring(zoneId), #data.nodes))
+        -- A delayed zone response must not replace a newer wilderness map.
+        if callback and self.state.currentZone == zoneId and not self.state.inWilderness then callback(data) end
     end)
 
     local function fail(message)
-        local active = self.requests[zoneId] == request
+        if self.requests[zoneId] ~= request then return end
         request.finish()
-        if active then self:out(message) end
+        self:out(message)
     end
     request.failure = registerAnonymousEventHandler("sysDownloadError", function(_, _, filename)
         if filename == tempFile then fail("<yellow>[Mapper]<reset> Zone fetch failed\n") end
@@ -1481,8 +1487,7 @@ function ArjMapper:kill()
     if self.viewportTimer then killTimer(self.viewportTimer); self.viewportTimer=nil end
     if self.initTimer then killTimer(self.initTimer); self.initTimer = nil end
     if self.renderTimer then killTimer(self.renderTimer); self.renderTimer = nil end
-    for request in pairs(self.downloads or {}) do request.finish() end
-    self.requests, self.downloads = {}, {}
+    self:cancelZoneRequests()
     for _, h in ipairs(self.handlers) do killAnonymousEventHandler(h) end
     self.handlers = {}
     if self.alias then killAlias(self.alias); self.alias = nil end
@@ -1500,8 +1505,7 @@ function ArjMapper:resetSession()
     if self.viewportTimer then killTimer(self.viewportTimer); self.viewportTimer=nil end
     self.state.lastWildernessMap=nil
     if self.renderTimer then killTimer(self.renderTimer); self.renderTimer = nil end
-    for request in pairs(self.downloads or {}) do request.finish() end
-    self.requests, self.downloads = {}, {}
+    self:cancelZoneRequests()
     self.state.currentRoom, self.state.currentZone, self.state.currentCoords = nil, nil, nil
     self.state.inWilderness = false
     self.state.roomDoors, self.state.visitedRooms = {}, {}

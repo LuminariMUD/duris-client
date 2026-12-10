@@ -2,7 +2,7 @@ local T=DurisTest
 local function room(zone)
  T.emit("Room.Info",{num=90010,zone=zone,name="Bronze Gate",area="Bronze Tower",exits={north=90011,["east #"]=90012}})
 end
-local cached,roomSize,wildZoom,fullPadding,pausedText
+local cached,roomSize,wildZoom,fullPadding,pausedText,timedOutMap
 local function centered()
  local container=ArjMapper.ui.zoneContainer
  local player=ArjMapper.ui.roomLabels.room_90010
@@ -234,11 +234,17 @@ T.steps({
  {name="invalid-edge",wait=.6,run=function() room(9007) end,verify=function()
   T.check(ArjMapper.state.zoneData[9007]==nil and ArjMapper.requests[9007]==nil,"invalid nested map field rejected")
  end},
- {name="timeout",wait=15.5,run=function() room(9006) end,verify=function()
+ {name="timeout",wait=15.5,run=function()
+  room(9006)
+  timedOutMap = T.mapDownloadPaths[#T.mapDownloadPaths]
+ end,verify=function()
   T.check(ArjMapper.requests[9006]==nil and ArjMapper.state.zoneData[9006]==nil,"map timeout cleans handlers and request")
  end},
- {name="recovered",wait=.6,run=function()
+ {name="recovered",wait=2.5,run=function()
   expandAlias("mapper reload")
   room(9001)
- end,verify=function() T.check(ArjMapper.state.lastDisplayMode=="zone","recovery after reload") end}
+ end,verify=function()
+  T.check(ArjMapper.state.lastDisplayMode=="zone","recovery after reload")
+  T.check(not lfs.attributes(timedOutMap),"late response cannot write a file after timeout")
+ end}
 })

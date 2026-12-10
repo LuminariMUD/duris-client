@@ -75,7 +75,7 @@ T.steps({
   end,verify=function()
     T.check(ArjMapper.requests[9008],"SBS request for the current zone is still pending")
   end,actions=function()
-    retiredFile = getMudletHomeDir().."/arjmapper_zone_9008_"..ArjMapper.requestSerial..".json"
+    retiredFile = T.mapDownloadPaths[#T.mapDownloadPaths]
     return selectSource(3)
   end},
   {name="new-duris-map-on-sbs",run=function()
@@ -94,7 +94,7 @@ T.steps({
     T.check(opened[5]=="https://duris.sbs/wiki/map" and opened[6]=="https://duris.sbs/wiki/zones/9008",
       "wiki buttons still open the connected game's site")
   end,wait=3,verify=function()
-    T.check(ArjMapper.state.zoneData[9008].nodes[1].name=="New Duris Gate" and not next(ArjMapper.downloads),
+    T.check(ArjMapper.state.zoneData[9008].nodes[1].name=="New Duris Gate" and not next(ArjMapper.requests),
       "late SBS response cannot replace the New Duris graph")
     local file = io.open(retiredFile,"r")
     if file then file:close() end
